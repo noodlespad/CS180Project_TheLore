@@ -192,7 +192,7 @@ useEffect(() => {
           <span className="profile-eyebrow">YOUR KITCHEN CORNER</span>
 
           <div className="profile-links">
-            <a href="#">Account settings</a>
+            <Link href="/profile/edit">Account settings</Link>
             <button type="button" onClick={handleLogout}>
               Log out
             </button>
