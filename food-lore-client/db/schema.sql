@@ -47,3 +47,26 @@ CREATE TABLE IF NOT EXISTS cart_items (
 
 CREATE INDEX IF NOT EXISTS cart_items_user_id_idx
     ON cart_items(user_id);
+
+CREATE TABLE IF NOT EXISTS recipes (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL
+        REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(120) NOT NULL,
+    description VARCHAR(1000) NOT NULL,
+    category VARCHAR(20) NOT NULL
+        CHECK (category IN ('Breakfast', 'Lunch', 'Dinner', 'Dessert', 'Snack')),
+    cooking_time_minutes INTEGER NOT NULL
+        CHECK (cooking_time_minutes BETWEEN 1 AND 1440),
+    servings INTEGER NOT NULL
+        CHECK (servings BETWEEN 1 AND 100),
+    image_url VARCHAR(2048),
+    ingredients TEXT[] NOT NULL
+        CHECK (cardinality(ingredients) BETWEEN 1 AND 50),
+    instructions TEXT[] NOT NULL
+        CHECK (cardinality(instructions) BETWEEN 1 AND 40),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS recipes_user_id_idx
+    ON recipes(user_id);

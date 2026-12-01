@@ -6,12 +6,8 @@ import Link from 'next/link';
 type Recipe = {
   id: string;
   title: string;
-  time: string;
-  level: string;
-  author: string;
+  image: string | null;
   tag: string;
-  image: string;
-  saves: number;
   cuisine: string;
 };
 
@@ -89,7 +85,7 @@ const [user, setUser] = useState<any>(null);
     data.recipes.map((recipe: any) => ({
       id: recipe.id,
       title: recipe.title,
-      image: recipe.image,
+      image: recipe.image ?? null,
       tag: recipe.category ?? category,
       cuisine: recipe.cuisine ?? 'Unknown cuisine',
     }))
@@ -109,7 +105,7 @@ const [user, setUser] = useState<any>(null);
     data.recipes.map((recipe: any) => ({
       id: recipe.id,
       title: recipe.title,
-      image: recipe.image,
+      image: recipe.image ?? null,
       tag: recipe.category ?? 'Recipe',
       cuisine: recipe.cuisine ?? 'Unknown cuisine',
     }))
@@ -127,7 +123,7 @@ const [user, setUser] = useState<any>(null);
     data.recipes.map((recipe: any) => ({
       id: recipe.id,
       title: recipe.title,
-      image: recipe.image,
+      image: recipe.image ?? null,
       tag: recipe.category ?? 'Recipe',
       cuisine: recipe.cuisine ?? 'Unknown cuisine',
     }))
@@ -143,19 +139,12 @@ const [user, setUser] = useState<any>(null);
       return b.title.localeCompare(a.title);
     });
   }, [recipes, sortOrder]);
-  useEffect(() => {
-    const savedFavorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
+  
 
-    setFavoriteIds(
-      savedFavorites.map((recipe: any) => recipe.id)
-    );
-  }, []);
 
 async function handleFavorite(recipeId: string) {
   const id = String(recipeId);
-  const alreadySaved = favoriteIds.includes(recipeId);
+  const alreadySaved = favoriteIds.includes(id);
 
   try {
     const response = await fetch('/api/favorites', {
@@ -164,7 +153,7 @@ async function handleFavorite(recipeId: string) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        mealdbId: recipeId,
+        mealdbId: id,
       }),
     });
 
@@ -176,13 +165,14 @@ async function handleFavorite(recipeId: string) {
 
     setFavoriteIds((current) =>
       alreadySaved
-        ? current.filter((id) => id !== recipeId)
-        : [...current, recipeId]
+        ? current.filter((savedId) => savedId !== id)
+        : [...current, id]
     );
   } catch (error) {
     console.error('Could not update favorite:', error);
   }
 }
+
 
   return (
     <div className="foodlore-app">
@@ -358,7 +348,17 @@ async function handleFavorite(recipeId: string) {
                 >
                   <article className="recipe-card">
                     <div className="recipe-photo">
-                      <img src={recipe.image} alt={recipe.title} />
+                      {recipe.image ? (
+                        <img src={recipe.image} alt={recipe.title} />
+                      ) : (
+                        <div
+                          className="recipe-photo-empty"
+                          role="img"
+                          aria-label="No recipe photo available"
+                        >
+                          <span aria-hidden="true">♡</span>
+                        </div>
+                      )}
                       <span className="recipe-tag">{recipe.tag}</span>
                     </div>
 

@@ -66,7 +66,7 @@ export default function Login({ onLogin, onSignupClick, onForgotPasswordClick }:
           <button className="fl-submit" type="submit" disabled={busy}>{busy ? 'Logging in…' : '→   Log in'}</button>
         </form>
         <p className="fl-switch">New around here? <button type="button" className="fl-link-button" onClick={onSignupClick ?? (() => router.push('/signup'))}>Create an account</button></p>
-        <div className="fl-explore"><span>Just looking for dinner? You're welcome here too.</span><a href="/recipes">Explore recipes without an account →</a></div>
+        <div className="fl-explore"><span>Just looking for dinner? You're welcome here too.</span><a href="/">Explore recipes without an account →</a></div>
       </div>
     </AuthLayout>
   );

@@ -16,15 +16,71 @@ type Meal = {
 type Props = {
   meal: Meal;
   ingredients: string[];
+  description?: string;
+  recipeMeta?: {
+    cookingTime: number;
+    servings: number;
+  };
 };
 
 export default function RecipeDetails({
   meal,
   ingredients,
+  description,
+  recipeMeta,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
   const router = useRouter();
   const [addingToCart, setAddingToCart] = useState(false);
+  const [comments, setComments] = useState<
+    { id: number; content: string; created_at: string; author_name: string }[]
+  >([]);
+  const [newComment, setNewComment] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+
+  useEffect(() => {
+    async function loadComments() {
+      try {
+        const res = await fetch(`/api/recipes/${meal.idMeal}/comments`);
+        if (res.ok) {
+          const data = await res.json();
+          setComments(data.comments ?? []);
+        }
+      } catch (err) {
+        console.error('Failed to load comments:', err);
+      }
+    }
+    loadComments();
+  }, [meal.idMeal]);
+
+  async function handlePostComment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+
+    setPostingComment(true);
+    try {
+      const res = await fetch(`/api/recipes/${meal.idMeal}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: newComment.trim() }),
+      });
+
+      if (res.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        setComments((prev) => [data.comment, ...prev]);
+        setNewComment('');
+      }
+    } catch (err) {
+      console.error('Failed to post comment:', err);
+    } finally {
+      setPostingComment(false);
+    }
+  }
   async function handleAddToCart() {
     setAddingToCart(true);
     const cartItems = [];
@@ -136,9 +192,10 @@ export default function RecipeDetails({
             </h1>
 
             <p className="recipe-summary">
-              {meal.strArea
-                ? `${meal.strArea} cuisine`
-                : 'A Food Lore recipe'}
+              {description ||
+                (meal.strArea
+                  ? `${meal.strArea} cuisine`
+                  : 'A Food Lore recipe')}
             </p>
 
             <div className="recipe-tag-row">
@@ -152,6 +209,17 @@ export default function RecipeDetails({
                 <span className="recipe-tag-pill">
                   {meal.strArea}
                 </span>
+              )}
+
+              {recipeMeta && (
+                <>
+                  <span className="recipe-tag-pill">
+                    {recipeMeta.cookingTime} min
+                  </span>
+                  <span className="recipe-tag-pill">
+                    {recipeMeta.servings} servings
+                  </span>
+                </>
               )}
             </div>
 
@@ -175,10 +243,17 @@ export default function RecipeDetails({
           </div>
 
           <div className="recipe-visual-card">
-            <img
-              src={meal.strMealThumb}
-              alt={meal.strMeal}
-            />
+            {meal.strMealThumb ? (
+              <img src={meal.strMealThumb} alt={meal.strMeal} />
+            ) : (
+              <div
+                className="recipe-visual-empty"
+                role="img"
+                aria-label="No recipe photo available"
+              >
+                <span aria-hidden="true">♡</span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -211,6 +286,83 @@ export default function RecipeDetails({
 
             <div className="instructions-card">
               <p>{meal.strInstructions}</p>
+            </div>
+            <div className="recipe-comments-section" style={{ marginTop: '40px' }}>
+              <div className="steps-header">
+                <h2>Comments ({comments.length})</h2>
+              </div>
+
+              <form
+                onSubmit={handlePostComment}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  marginBottom: '24px',
+                }}
+              >
+                <textarea
+                  rows={3}
+                  placeholder="Share a tip, swap, or how this turned out..."
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(0, 0, 0, 0.12)',
+                    backgroundColor: '#fff',
+                    fontFamily: 'inherit',
+                    fontSize: '0.95rem',
+                    resize: 'vertical',
+                  }}
+                />
+                <div>
+                  <button
+                    type="submit"
+                    className="recipe-button primary"
+                    disabled={postingComment}
+                  >
+                    {postingComment ? 'Posting...' : 'Post comment'}
+                  </button>
+                </div>
+              </form>
+
+              {comments.length === 0 ? (
+                <p style={{ opacity: 0.7 }}>
+                  No comments yet. Be the first to share your thoughts!
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  {comments.map((comment) => (
+                    <div
+                      key={comment.id}
+                      style={{
+                        padding: '16px',
+                        borderRadius: '12px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.7)',
+                        border: '1px solid rgba(0, 0, 0, 0.08)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          marginBottom: '6px',
+                          fontSize: '0.85rem',
+                          opacity: 0.75,
+                        }}
+                      >
+                        <strong>{comment.author_name}</strong>
+                        <span>
+                          {new Date(comment.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p style={{ margin: 0, lineHeight: 1.5 }}>{comment.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         </div>

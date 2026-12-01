@@ -464,6 +464,15 @@ img { display: block; max-width: 100%; }
   object-fit: cover;
 }
 
+.recipe-photo-empty {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  color: var(--green);
+  font-size: 44px;
+}
+
 .recipe-tag {
   position: absolute;
   left: 12px;
@@ -797,6 +806,15 @@ img { display: block; max-width: 100%; }
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.recipe-visual-empty {
+  display: grid;
+  width: 100%;
+  min-height: 356px;
+  place-items: center;
+  color: var(--green);
+  font-size: 72px;
 }
 
 .recipe-highlight-bar {
