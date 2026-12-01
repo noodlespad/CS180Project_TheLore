@@ -1,8 +1,6 @@
 "use client";
 import './cart.css';
-import Image from 'next/image';
 import Link from 'next/link';
-import recipeImg from '/public/pasta-recipe.jpg';
 import { useState, useEffect } from "react";
 import { CartItem } from "@/types/cart";
 
@@ -24,22 +22,53 @@ export default function Cart() {
     const [editName, setEditName] = useState("");
     const [editQty, setEditQty] = useState("");
 
+    const [user, setUser] = useState<any>(null);
+    const [activeRecipe, setActiveRecipe] = useState<{
+        id: string;
+        title: string;
+        image: string;
+        category: string;
+        area: string;
+        ingredientCount: number;
+    } | null>(null);
+
+    useEffect(() => {
+        const saved = localStorage.getItem("cartRecipe");
+        if (saved) {
+            try {
+                setActiveRecipe(JSON.parse(saved));
+            } catch {
+                setActiveRecipe(null);
+            }
+        }
+    }, []);
+
     //runs when the page loads
     useEffect(() => {
-    async function fetchCart() {
-        try {
-            //grabs form the database
+        async function fetchCart() {
+            try {
             const res = await fetch("/api/cart");
-            const data = await res.json();
-            if (res.ok) {
-            setItems(data.items);
+
+            if (res.status === 401) {
+                setItems([]);
+                return;
             }
-        } catch (err) {
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                console.error("Could not load cart:", data);
+                return;
+            }
+
+            setItems(data.items ?? []);
+            } catch (err) {
             console.error("Error loading cart:", err);
-        } finally {
+            } finally {
             setLoading(false);
+            }
         }
-        }
+
         fetchCart();
     }, []);
 
@@ -123,6 +152,26 @@ export default function Cart() {
     const progressPercent =
         items.length === 0 ? 0 : Math.round((purchasedItems.length / items.length) * 100);
 
+    useEffect(() => {
+        async function loadUser() {
+        try {
+            const response = await fetch('/api/auth/me');
+
+            if (!response.ok) {
+            setUser(null);
+            return;
+            }
+
+            const data = await response.json();
+            setUser(data.user);
+        } catch {
+            setUser(null);
+        }
+        }
+
+        loadUser();
+    }, []);
+    
 return(
     
     <div className="fl-cart-page">
@@ -138,33 +187,44 @@ return(
         <nav className="top-nav" aria-label="Main navigation">
           <Link href="/">Explore recipes</Link>
           <Link href="/favorites">Favorites</Link>
-          <Link href="/shopping-list">Shopping List</Link>
+          <Link href="/cart">Shopping List</Link>
           <Link href="/recipes/new">Post a recipe</Link>
         </nav>
 
         <div className="header-actions">
-            <Link href="/login" className="ghost-btn">
-            Log in
+          {user ? (
+            <Link href="/profile" className="profile-header-link">
+              <span className="mini-user">
+                Hi, {user.displayName}
+              </span>
+
+              <span className="panel-avatar">
+                {user.displayName
+                  .split(' ')
+                  .map((part: string) => part[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
             </Link>
-            <Link href="/signup" className="dark-btn">
-            Join the table
-            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="ghost-btn">
+                Log in
+              </Link>
+
+              <Link href="/signup" className="dark-btn">
+                Join the table
+              </Link>
+            </>
+          )}
         </div>
         </header>
         </div>
         <div className="fl-cart">
             <h1>Your Shopping List</h1>
             <p className='fl-subtitle'> A little planning, an easier dinner. Edit what you need and tick it off as you shop.</p>
-            <div className='fl-success-banner'>
-                <div className='fl-banner-left'>
-                    <span className='fl-banner-icon'>✔️</span>
-                    <div className='fl-banner-text'>
-                        <span className='fl-banner-title'>8 ingredients added to your shopping list</span>
-                        <span className='fl-banner-subtitle'>From One-pot tomato & spinach pasta · 2 servings</span>
-                    </div>
-                </div>
-                <button className='fl-banner-link'>Back to recipe →</button>
-            </div>
+        
             <div className='fl-cart-layout'>
                 <div className='fl-cart-main'>
                     <div className='fl-list-card'>
@@ -178,7 +238,7 @@ return(
                                 <span className='fl-progress-text'>{progressPercent}%</span>
                             </div>
                             <div className='fl-progress-track'>
-                                <div className='fl-progress-fill' style={{width:'${progressPercent}%'}}></div>
+                                <div className='fl-progress-fill' style={{ width: `${progressPercent}%`, }}></div>
                             </div>
                         </div>
                         <div className='fl-column-headers'>
@@ -191,6 +251,25 @@ return(
                                 <div className='fl-list-footer-note'>Loading your shopping list...</div>
                             ) : (
                                 <>
+                                    {!loading && items.length === 0 && (
+                                        <div className="fl-empty-cart">
+                                            <h3>Your shopping list is empty.</h3>
+
+                                            <p>
+                                            Add an item using the form, or add ingredients from a recipe.
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {!loading && items.length === 0 && (
+                                    <div className="fl-empty-cart">
+                                        <h3>Your shopping list is empty.</h3>
+                                        <p>
+                                        Add an item using the form to get started.
+                                        </p>
+                                    </div>
+                                    )}
+
                                     {toBuyItems.map((item) =>
                                         editingId === item.id ? (
                                             <div key={item.id} className='fl-edit-block'>
@@ -324,25 +403,60 @@ return(
                     </div>
                 </div>
                 <div className='fl-cart-sidebar'>
-                    <div className='fl-sidebar-card'>
-                        <div className='fl-recipe-card'>
-                            <Image className='fl-recipe-image' src={recipeImg} alt="Recipe image" />
-                            <span className='fl-progress-text'>ON YOUR MENU</span>
-                            <span className='fl-recipe-title'>One-pot tomato & spinach pasta</span>
-                            <span className='fl-recipe-meta'>2 servings · 20 minutes · Beginner friendly</span>
-                            <button className='fl-view-recipe'>View recipe</button>
-                            <span className='fl-recipe-meta'>You’ll also need 2½ cups water — no need to add that to your basket.</span>
+                    {activeRecipe && (
+                        <div className='fl-sidebar-card'>
+                            <img
+                                src={activeRecipe.image}
+                                alt={activeRecipe.title}
+                                style={{
+                                    width: '100%',
+                                    height: '180px',
+                                    objectFit: 'cover',
+                                    borderRadius: '10px',
+                                    marginBottom: '14px',
+                                }}
+                            />
+                            <span className='fl-label-buy' style={{ display: 'block', marginBottom: '6px' }}>
+                                ON YOUR MENU
+                            </span>
+                            <h3 style={{ margin: '0 0 6px 0', fontSize: '1.35rem' }}>
+                                {activeRecipe.title}
+                            </h3>
+                            <span className='fl-recipe-meta' style={{ display: 'block', marginBottom: '12px' }}>
+                                {[activeRecipe.category, activeRecipe.area, `${activeRecipe.ingredientCount} ingredients`]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Link
+                                    href={`/recipes/${activeRecipe.id}`}
+                                    style={{ textDecoration: 'underline', fontWeight: 500 }}
+                                >
+                                    View recipe
+                                </Link>
+                                <button
+                                    type='button'
+                                    className='fl-action-btn'
+                                    onClick={() => {
+                                        localStorage.removeItem('cartRecipe');
+                                        setActiveRecipe(null);
+                                    }}
+                                >
+                                    Clear
+                                </button>
+                            </div>
                         </div>
-                    </div>
-
+                    )}
                     <form className='fl-add-item-form' onSubmit={handleAddItem}>
                         <span className='fl-form-title'>Need anything else?</span>
-                        <span className='fl-recipe-meta'>Add your own items, recipe or not.</span>
+                        <span className='fl-recipe-meta'>
+                            Add your own items to your shopping list.
+                        </span>
                         <span className='fl-form-label'>Item name</span>
                         <input className='fl-form-input' placeholder="e.g. Bananas" value={newName} onChange={(e) => setNewName(e.target.value)}></input>
                         <span className='fl-form-label'>Quantity & unit (optional)</span>
                         <input className='fl-form-input' placeholder="e.g. 4 or 1 bunch" value={newQty} onChange={(e) => setNewQty(e.target.value)}></input>
-                        <button className='fl-form-submit'>+ Add Item</button>
+                        <button type="submit" className='fl-form-submit'>+ Add Item</button>
                     </form>
                     <div className='fl-sidebar-card'>
                         <div className='fl-action-card'>

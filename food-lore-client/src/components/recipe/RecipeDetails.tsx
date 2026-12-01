@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type Meal = {
   idMeal: string;
@@ -29,6 +30,52 @@ export default function RecipeDetails({
   recipeMeta,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
+  const router = useRouter();
+  const [addingToCart, setAddingToCart] = useState(false);
+  async function handleAddToCart() {
+    setAddingToCart(true);
+    const cartItems = [];
+    for (let i = 1; i <= 20; ++i) {
+      const name = meal[`strIngredient${i}`]?.trim();
+      const quantity = meal[`strMeasure${i}`]?.trim() ?? '';
+      if (name) {
+        cartItems.push({
+          name,
+          quantity,
+          is_optional: false,
+        });
+      }
+    }
+  try {
+    const res = await fetch('/api/cart', {
+      method: 'POST',
+      headers: {'Content-Type' : 'application/json'},
+      body: JSON.stringify({items: cartItems}),
+    });
+    if(res.status == 401) {
+      router.push('/login');
+      return;
+    }
+    if (res.ok) {
+        localStorage.setItem(
+          'cartRecipe',
+          JSON.stringify({
+            id: meal.idMeal,
+            title: meal.strMeal,
+            image: meal.strMealThumb,
+            category: meal.strCategory ?? '',
+            area: meal.strArea ?? '',
+            ingredientCount: cartItems.length,
+          })
+        );
+        router.push('/cart');
+      }
+    } catch (err) {
+      console.error('Failed to add recipe to cart:', err);
+    } finally {
+      setAddingToCart(false);
+    }
+  }
 
   useEffect(() => {
     const savedFavorites = JSON.parse(
@@ -134,6 +181,14 @@ export default function RecipeDetails({
                 onClick={handleFavorite}
               >
                 {isFavorite ? '♥ Saved' : '♡ Save recipe'}
+              </button>
+              <button
+                type="button"
+                className="recipe-button primary"
+                onClick={handleAddToCart}
+                disabled={addingToCart}
+              >
+                {addingToCart ? 'Adding...' : '+ Add To Cart'}
               </button>
             </div>
           </div>

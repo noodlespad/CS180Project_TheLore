@@ -211,3 +211,25 @@
 .fl-banner-icon { font-size: 24px; color: var(--fl-green); display: flex; align-items: center; justify-content: center; }
 .fl-banner-text { display: flex; flex-direction: column; gap: 4px; }
 .fl-banner-title { font-size: 14px; font-weight: 700; color: var(--fl-green); margin: 0; }
+
+.fl-empty-cart {
+  padding: 40px 20px;
+  text-align: center;
+  color: #7a8279;
+}
+
+.fl-empty-cart h3 {
+  color: #294c3e;
+  margin-bottom: 8px;
+}
+
+.fl-empty-cart {
+  padding: 40px 20px;
+  text-align: center;
+  color: #7a8279;
+}
+
+.fl-empty-cart h3 {
+  color: #294c3e;
+  margin-bottom: 8px;
+}
