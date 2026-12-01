@@ -6,12 +6,8 @@ import Link from 'next/link';
 type Recipe = {
   id: string;
   title: string;
-  time: string;
-  level: string;
-  author: string;
+  image: string | null;
   tag: string;
-  image: string;
-  saves: number;
   cuisine: string;
 };
 
@@ -89,7 +85,7 @@ const [user, setUser] = useState<any>(null);
     data.recipes.map((recipe: any) => ({
       id: recipe.id,
       title: recipe.title,
-      image: recipe.image,
+      image: recipe.image ?? null,
       tag: recipe.category ?? category,
       cuisine: recipe.cuisine ?? 'Unknown cuisine',
     }))
@@ -109,7 +105,7 @@ const [user, setUser] = useState<any>(null);
     data.recipes.map((recipe: any) => ({
       id: recipe.id,
       title: recipe.title,
-      image: recipe.image,
+      image: recipe.image ?? null,
       tag: recipe.category ?? 'Recipe',
       cuisine: recipe.cuisine ?? 'Unknown cuisine',
     }))
@@ -127,7 +123,7 @@ const [user, setUser] = useState<any>(null);
     data.recipes.map((recipe: any) => ({
       id: recipe.id,
       title: recipe.title,
-      image: recipe.image,
+      image: recipe.image ?? null,
       tag: recipe.category ?? 'Recipe',
       cuisine: recipe.cuisine ?? 'Unknown cuisine',
     }))
@@ -352,7 +348,17 @@ async function handleFavorite(recipeId: string) {
                 >
                   <article className="recipe-card">
                     <div className="recipe-photo">
-                      <img src={recipe.image} alt={recipe.title} />
+                      {recipe.image ? (
+                        <img src={recipe.image} alt={recipe.title} />
+                      ) : (
+                        <div
+                          className="recipe-photo-empty"
+                          role="img"
+                          aria-label="No recipe photo available"
+                        >
+                          <span aria-hidden="true">♡</span>
+                        </div>
+                      )}
                       <span className="recipe-tag">{recipe.tag}</span>
                     </div>
 
