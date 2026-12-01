@@ -410,6 +410,22 @@
   font-size: 11px;
 }
 
+.required-star {
+  color: #b85c45;
+  margin-left: 2px;
+}
+
+.optional-label {
+  color: #7b837c;
+  font-weight: 400;
+  font-size: 0.9em;
+}
+
+.create-field input::placeholder,
+.create-field textarea::placeholder {
+  color: #a3a7a2;
+}
+
 @media (min-width: 900px) {
   .create-page {
     padding-right: 24px;

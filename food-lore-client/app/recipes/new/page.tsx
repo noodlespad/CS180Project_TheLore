@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import './new-recipe.css';
+import '@/app/globals.css';
 
 type RecipeEntry = {
   id: number;
@@ -34,12 +35,18 @@ export default function NewRecipePage() {
   const [category, setCategory] = useState('');
   const [cookingTime, setCookingTime] = useState('');
   const [servings, setServings] = useState('2');
-  const fileReaderRef = useRef<FileReader | null>(null);
-  const [imageSource, setImageSource] = useState<'url' | 'device'>('url');
+  //const fileReaderRef = useRef<FileReader | null>(null);
+  //const [imageSource, setImageSource] = useState<'url' | 'device'>('url');
   const [imageUrl, setImageUrl] = useState('');
-  const [imageFilePreviewUrl, setImageFilePreviewUrl] = useState('');
-  const [imageError, setImageError] = useState('');
+  //const [imageFilePreviewUrl, setImageFilePreviewUrl] = useState('');
+  //const [imageError, setImageError] = useState('');
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+
+  const [user, setUser] = useState<any>(null);
+
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [draftMessage, setDraftMessage] = useState('');
 
   const [ingredients, setIngredients] = useState<RecipeEntry[]>([
     { id: 0, value: '' },
@@ -53,8 +60,8 @@ export default function NewRecipePage() {
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [publishedId, setPublishedId] = useState<string | null>(null);
-  const previewImageUrl =
-    imageSource === 'device' ? imageFilePreviewUrl : imageUrl.trim();
+  /*const previewImageUrl =
+    imageSource === 'device' ? imageFilePreviewUrl : imageUrl.trim(); 
   const canPreviewImage =
     (imageSource === 'device'
       ? Boolean(imageFilePreviewUrl)
@@ -64,7 +71,28 @@ export default function NewRecipePage() {
     return () => {
       fileReaderRef.current?.abort();
     };
+  }, []); */
+
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const response = await fetch('/api/auth/me');
+
+        if (!response.ok) {
+          setUser(null);
+          return;
+        }
+
+        const data = await response.json();
+        setUser(data.user);
+      } catch {
+        setUser(null);
+      }
+    }
+
+    loadUser();
   }, []);
+
 
   // Add another ingredient input
   function addIngredient() {
@@ -108,7 +136,7 @@ export default function NewRecipePage() {
 
     setError('');
 
-    if (
+    /*if (
       imageSource === 'device' &&
       (imageFilePreviewUrl || imageError || fileReaderRef.current)
     ) {
@@ -116,7 +144,7 @@ export default function NewRecipePage() {
         'Images selected from your device are preview-only. Choose an image URL to publish with a photo.'
       );
       return;
-    }
+    }*/
 
     setPublishing(true);
 
@@ -127,7 +155,7 @@ export default function NewRecipePage() {
         category,
         cookingTime: Number(cookingTime),
         servings: Number(servings),
-        imageUrl: imageSource === 'url' ? imageUrl.trim() || null : null,
+        imageUrl: imageUrl.trim() || null,
         ingredients: ingredients
           .map((item) => item.value.trim())
           .filter(Boolean),
@@ -183,23 +211,118 @@ export default function NewRecipePage() {
     }
   }
 
+  // saves a draft of the recipe to the server
+  async function handleSaveDraft() {
+    if (savingDraft) return;
+
+    setSavingDraft(true);
+    setError('');
+    setDraftMessage('');
+
+    try {
+      const draftData = {
+        id: draftId,
+        title: title.trim(),
+        description: description.trim(),
+        category,
+        cookingTime: cookingTime
+          ? Number(cookingTime)
+          : null,
+        servings: servings
+          ? Number(servings)
+          : null,
+        imageUrl:
+          imageUrl.trim() || null,
+        ingredients: ingredients
+          .map((item) => item.value.trim())
+          .filter(Boolean),
+        instructions: steps
+          .map((item) => item.value.trim())
+          .filter(Boolean),
+      };
+
+      const response = await fetch('/api/recipes/drafts', {
+        method: draftId ? 'PATCH' : 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(draftData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ?? 'Unable to save draft.'
+        );
+      }
+
+      setDraftId(data.draft.id);
+      setDraftMessage('Draft saved.');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to save draft.'
+      );
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
   return (
     <main className="create-page">
       <div className="create-shell">
-        <header className="create-header">
-          <Link href="/" className="create-brand">
-            <span aria-hidden="true">♡</span> food lore.
-          </Link>
-          <nav className="create-nav" aria-label="Page navigation">
-            <Link href="/">Explore recipes</Link>
-            <span aria-hidden="true">/</span>
-            <Link href="/profile">My profile</Link>
-          </nav>
-        </header>
+        <header className="foodlore-header">
+        <div className="brand-group">
+          <span className="brand-mark" aria-hidden="true">
+            ♡
+          </span>
+          <span className="brand-name">
+            <Link href="/">food lore.</Link>
+          </span>
+        </div>
+
+        <nav className="top-nav" aria-label="Main navigation">
+          <Link href="/">Explore recipes</Link>
+          <Link href="/favorites">Saved recipes</Link>
+          <Link href="/cart">Shopping List</Link>
+          <Link href="/recipes/new">Post a recipe</Link>
+        </nav>
+
+        <div className="header-actions">
+          {user ? (
+            <Link href="/profile" className="profile-header-link">
+              <span className="mini-user">
+                Hi, {user.displayName}
+              </span>
+
+              <span className="panel-avatar">
+                {user.displayName
+                  .split(' ')
+                  .map((part: string) => part[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </span>
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="ghost-btn">
+                Log in
+              </Link>
+
+              <Link href="/signup" className="dark-btn">
+                Join the table
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
 
         <section className="create-intro">
           <p className="create-eyebrow">SHARE SOMETHING DELICIOUS</p>
-          <h1>Create a recipe.</h1>
+          <h1>Post a recipe.</h1>
           <p>Share your favorite meal with the Food Lore community.</p>
         </section>
 
@@ -207,12 +330,12 @@ export default function NewRecipePage() {
           <div className="create-details-grid">
             <div className="create-fields">
               <div className="create-field">
-                <label htmlFor="recipe-title">Recipe name</label>
+                <label htmlFor="recipe-title">Recipe name <span className="required-star">*</span></label>
                 <input
                   id="recipe-title"
                   type="text"
                   maxLength={120}
-                  placeholder="e.g. Creamy garlic pasta"
+                  placeholder="e.g. Creamy garlic pasta (required)"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required
@@ -220,28 +343,28 @@ export default function NewRecipePage() {
               </div>
 
               <div className="create-field">
-                <label htmlFor="recipe-description">Description</label>
+                <label htmlFor="recipe-description">Description <span className="required-star">*</span></label>
                 <textarea
                   id="recipe-description"
                   rows={3}
                   maxLength={1000}
-                  placeholder="Tell us about your recipe..."
+                  placeholder="Tell us about your recipe... (required)"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  required
+                  required 
                 />
               </div>
 
               <div className="create-meta-grid">
                 <div className="create-field">
-                  <label htmlFor="recipe-time">Cooking time</label>
+                  <label htmlFor="recipe-time">Cooking time <span className="required-star">*</span></label>
                   <div className="create-input-suffix">
                     <input
                       id="recipe-time"
                       type="number"
                       min="1"
                       max="1440"
-                      placeholder="30"
+                      placeholder="30 (required)"
                       value={cookingTime}
                       onChange={(e) => setCookingTime(e.target.value)}
                       required
@@ -251,7 +374,7 @@ export default function NewRecipePage() {
                 </div>
 
                 <div className="create-field">
-                  <label htmlFor="recipe-servings">Servings</label>
+                  <label htmlFor="recipe-servings">Servings <span className="required-star">*</span></label>
                   <input
                     id="recipe-servings"
                     type="number"
@@ -265,14 +388,14 @@ export default function NewRecipePage() {
               </div>
 
               <div className="create-field create-category">
-                <label htmlFor="recipe-category">Category</label>
+                <label htmlFor="recipe-category">Category <span className="required-star">*</span></label>
                 <select
                   id="recipe-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   required
                 >
-                  <option value="">Choose a category</option>
+                  <option value="">Choose a category <span className="required-star">*</span></option>
                   {categories.map((item) => (
                     <option key={item} value={item}>
                       {item}
@@ -281,127 +404,33 @@ export default function NewRecipePage() {
                 </select>
               </div>
             </div>
-
             <section className="create-photo">
-              <fieldset className="create-image-sources">
-                <legend>Recipe image</legend>
-                <label>
-                  <input
-                    type="radio"
-                    name="image-source"
-                    checked={imageSource === 'url'}
-                    onChange={() => {
-                      setImageSource('url');
-                      fileReaderRef.current?.abort();
-                      fileReaderRef.current = null;
-                      setImageFilePreviewUrl('');
-                      setImageLoadFailed(false);
-                      setImageError('');
-                    }}
-                  />
-                  Image URL
+              <div className="create-field">
+                <label htmlFor="recipe-image">
+                  Recipe image
+                  <span className="optional-label"> (optional)</span>
                 </label>
-                <label>
-                  <input
-                    type="radio"
-                    name="image-source"
-                    checked={imageSource === 'device'}
-                    onChange={() => {
-                      setImageSource('device');
-                      setImageLoadFailed(false);
-                      setImageError('');
-                    }}
-                  />
-                  From device
-                </label>
-              </fieldset>
 
-              {imageSource === 'url' ? (
-                <div className="create-field">
-                  <label htmlFor="recipe-image">Image URL</label>
-                  <input
-                    key="recipe-image-url"
-                    id="recipe-image"
-                    className="create-image-url"
-                    type="url"
-                    pattern="https?://.+"
-                    maxLength={2048}
-                    placeholder="https://example.com/recipe.jpg"
-                    value={imageUrl}
-                    onChange={(e) => {
-                      setImageUrl(e.target.value);
-                      setImageLoadFailed(false);
-                    }}
-                  />
-                </div>
-              ) : (
-                <div className="create-field">
-                  <label htmlFor="recipe-image-file">Choose an image</label>
-                  <input
-                    key="recipe-image-file"
-                    id="recipe-image-file"
-                    className="create-image-file"
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0] ?? null;
-                      setImageError('');
-                      setImageLoadFailed(false);
-
-                      if (file && !file.type.startsWith('image/')) {
-                        fileReaderRef.current?.abort();
-                        fileReaderRef.current = null;
-                        setImageFilePreviewUrl('');
-                        setImageError('Choose an image file.');
-                        return;
-                      }
-
-                      if (file && file.size > 5 * 1024 * 1024) {
-                        fileReaderRef.current?.abort();
-                        fileReaderRef.current = null;
-                        setImageFilePreviewUrl('');
-                        setImageError('Choose an image smaller than 5 MB.');
-                        return;
-                      }
-
-                      fileReaderRef.current?.abort();
-                      fileReaderRef.current = null;
-                      setImageFilePreviewUrl('');
-
-                      if (file) {
-                        const reader = new FileReader();
-                        fileReaderRef.current = reader;
-                        reader.onload = () => {
-                          if (fileReaderRef.current !== reader) return;
-                          fileReaderRef.current = null;
-
-                          if (typeof reader.result !== 'string') {
-                            setImageError('Could not read this image file.');
-                            return;
-                          }
-
-                          setImageFilePreviewUrl(reader.result);
-                        };
-                        reader.onerror = () => {
-                          if (fileReaderRef.current !== reader) return;
-                          fileReaderRef.current = null;
-                          setImageError('Could not read this image file.');
-                        };
-                        reader.readAsDataURL(file);
-                      }
-                    }}
-                  />
-                </div>
-              )}
-              {imageError && (
-                <p className="create-error" role="alert">{imageError}</p>
-              )}
+                <input
+                  id="recipe-image"
+                  className="create-image-url"
+                  type="url"
+                  pattern="https?://.+"
+                  maxLength={2048}
+                  placeholder="Paste a public image URL"
+                  value={imageUrl}
+                  onChange={(e) => {
+                    setImageUrl(e.target.value);
+                    setImageLoadFailed(false);
+                  }}
+                />
+              </div>
 
               <div className="create-image-placeholder">
-                {canPreviewImage ? (
+                {isHttpUrl(imageUrl.trim()) && !imageLoadFailed ? (
                   <img
                     className="create-image-preview"
-                    src={previewImageUrl}
+                    src={imageUrl.trim()}
                     alt={`${title.trim() || 'Recipe'} preview`}
                     onError={() => setImageLoadFailed(true)}
                   />
@@ -425,6 +454,7 @@ export default function NewRecipePage() {
                       <path d="m17 14 2 2 3-3M19 3v6M16 6h6" />
                       <path d="m5 17 4-4 3 3" />
                     </svg>
+
                     <span>
                       {imageLoadFailed
                         ? 'Image could not be loaded. Check the URL.'
@@ -433,16 +463,14 @@ export default function NewRecipePage() {
                   </div>
                 )}
               </div>
+
               <p className="create-photo-note">
-                {imageSource === 'url'
-                  ? 'Use a public image URL.'
-                  : 'Choose an image up to 5 MB. This local preview is not uploaded or saved.'}
+                Paste a public image URL. This field is optional.
               </p>
             </section>
           </div>
-
           <section className="create-section">
-            <h2>Ingredients</h2>
+            <h2>Ingredients <span className="required-star">*</span></h2>
             {ingredients.map((ingredient, index) => (
               <div key={ingredient.id} className="create-entry">
                 <input
@@ -488,7 +516,7 @@ export default function NewRecipePage() {
           </section>
 
           <section className="create-section">
-            <h2>Cooking instructions</h2>
+            <h2>Cooking instructions <span className="required-star">*</span></h2>
             {steps.map((step, index) => (
               <div key={step.id} className="create-step">
                 <textarea
@@ -538,22 +566,40 @@ export default function NewRecipePage() {
           )}
 
           <div className="create-actions">
-            <button type="submit" className="create-submit">
+            <button
+              type="button"
+              className="create-draft-btn"
+              onClick={handleSaveDraft}
+              disabled={savingDraft}
+            >
+              {savingDraft ? 'Saving...' : 'Save draft'}
+            </button>
+
+            <button
+              type="submit"
+              className="create-submit"
+            >
               Preview recipe →
             </button>
           </div>
+
+          {draftMessage && (
+            <p className="create-draft-message">
+              {draftMessage}
+            </p>
+          )}
         </form>
 
         {showPreview && (
           <section className="create-preview">
             <p className="create-eyebrow">RECIPE PREVIEW</p>
-            {canPreviewImage && (
-              <img
-                className="create-preview-image"
-                src={previewImageUrl}
-                alt={`${title.trim() || 'Recipe'} preview`}
-              />
-            )}
+            {isHttpUrl(imageUrl.trim()) && !imageLoadFailed && (
+                <img
+                  className="create-preview-image"
+                  src={imageUrl.trim()}
+                  alt={`${title.trim() || 'Recipe'} preview`}
+                />
+              )}
             <h2>{title.trim()}</h2>
             <p>{description.trim()}</p>
 
