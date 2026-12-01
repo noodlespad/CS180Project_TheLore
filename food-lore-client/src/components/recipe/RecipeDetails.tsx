@@ -15,11 +15,18 @@ type Meal = {
 type Props = {
   meal: Meal;
   ingredients: string[];
+  description?: string;
+  recipeMeta?: {
+    cookingTime: number;
+    servings: number;
+  };
 };
 
 export default function RecipeDetails({
   meal,
   ingredients,
+  description,
+  recipeMeta,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
 
@@ -89,9 +96,10 @@ export default function RecipeDetails({
             </h1>
 
             <p className="recipe-summary">
-              {meal.strArea
-                ? `${meal.strArea} cuisine`
-                : 'A Food Lore recipe'}
+              {description ||
+                (meal.strArea
+                  ? `${meal.strArea} cuisine`
+                  : 'A Food Lore recipe')}
             </p>
 
             <div className="recipe-tag-row">
@@ -105,6 +113,17 @@ export default function RecipeDetails({
                 <span className="recipe-tag-pill">
                   {meal.strArea}
                 </span>
+              )}
+
+              {recipeMeta && (
+                <>
+                  <span className="recipe-tag-pill">
+                    {recipeMeta.cookingTime} min
+                  </span>
+                  <span className="recipe-tag-pill">
+                    {recipeMeta.servings} servings
+                  </span>
+                </>
               )}
             </div>
 
@@ -120,10 +139,17 @@ export default function RecipeDetails({
           </div>
 
           <div className="recipe-visual-card">
-            <img
-              src={meal.strMealThumb}
-              alt={meal.strMeal}
-            />
+            {meal.strMealThumb ? (
+              <img src={meal.strMealThumb} alt={meal.strMeal} />
+            ) : (
+              <div
+                className="recipe-visual-empty"
+                role="img"
+                aria-label="No recipe photo available"
+              >
+                <span aria-hidden="true">♡</span>
+              </div>
+            )}
           </div>
         </section>
 
