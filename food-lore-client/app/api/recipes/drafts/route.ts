@@ -161,3 +161,51 @@ export async function PATCH(request: NextRequest) {
     );
   }
 }
+
+export async function GET(request: NextRequest) {
+  try {
+    const userId = await getCurrentUserId(request);
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'Not logged in.', drafts: [] },
+        { status: 401 }
+      );
+    }
+
+    const result = await getDb().query(
+      `
+      SELECT
+        id::text AS id,
+        title,
+        description,
+        category,
+        cooking_time,
+        servings,
+        image_url,
+        ingredients,
+        instructions,
+        created_at,
+        updated_at
+      FROM recipe_drafts
+      WHERE user_id = $1
+      ORDER BY updated_at DESC
+      `,
+      [userId]
+    );
+
+    return NextResponse.json({
+      drafts: result.rows,
+    });
+  } catch (error) {
+    console.error('Could not load drafts:', error);
+
+    return NextResponse.json(
+      {
+        error: 'Could not load drafts.',
+        drafts: [],
+      },
+      { status: 500 }
+    );
+  }
+}

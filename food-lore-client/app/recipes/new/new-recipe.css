@@ -6,7 +6,7 @@
 }
 
 .create-shell {
-  width: min(100%, 1120px);
+  width: min(100%, 1250px);
   margin: 0 auto;
 }
 
@@ -333,7 +333,10 @@
 }
 
 .create-actions {
-  margin-top: -1px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 24px;
 }
 
 .create-submit {
@@ -349,6 +352,7 @@
   font-weight: 700;
   cursor: pointer;
   transition: background-color 140ms ease;
+  flex: 1
 }
 
 .create-submit:hover {
@@ -424,6 +428,26 @@
 .create-field input::placeholder,
 .create-field textarea::placeholder {
   color: #a3a7a2;
+}
+
+.create-draft-btn {
+  padding: 14px 22px;
+  border-radius: 12px;
+  border: 1px solid #2f624f;
+  background: #fffdf8;
+  color: #2f624f;
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.create-draft-btn:hover {
+  background: #eef4ef;
+}
+
+.create-draft-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 @media (min-width: 900px) {

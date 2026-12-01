@@ -2,26 +2,28 @@ import '@/app/globals.css';
 import RecipeDetails from '@/src/components/recipe/RecipeDetails';
 import { getDb } from '@/src/components/lib/db';
 
-type Meal = {
-  idMeal: string;
-  strMeal: string;
-  strMealThumb: string;
-  strCategory: string;
-  strArea: string;
-  strInstructions: string;
-  [key: string]: string | null;
-};
+export const instant = false;
 
-type UserRecipeRow = {
+type LocalRecipe = {
   id: string;
   title: string;
   description: string;
-  category: string;
-  cooking_time_minutes: number;
-  servings: number;
+  category: string | null;
+  cooking_time: number | null;
+  servings: number | null;
   image_url: string | null;
   ingredients: string[];
   instructions: string[];
+};
+
+type MealDBRecipe = {
+  idMeal: string;
+  strMeal: string;
+  strMealThumb: string | null;
+  strCategory: string | null;
+  strArea: string | null;
+  strInstructions: string | null;
+  [key: string]: string | null;
 };
 
 export default async function RecipePage({
@@ -31,83 +33,105 @@ export default async function RecipePage({
 }) {
   const { id } = await params;
 
-  if (id.startsWith('user-')) {
-    const userRecipeId = id.slice('user-'.length);
-    if (
-      !/^[1-9]\d{0,18}$/.test(userRecipeId) ||
-      (userRecipeId.length === 19 &&
-        userRecipeId > '9223372036854775807')
-    ) {
-      return <div>Recipe not found.</div>;
-    }
-
-    const result = await getDb().query<UserRecipeRow>(
-      `SELECT
-         id::text AS id, title, description, category,
-         cooking_time_minutes, servings, image_url,
-         ingredients, instructions
-       FROM recipes
-       WHERE id = $1
-       LIMIT 1`,
-      [userRecipeId]
+  // 1. First check Food Lore / Neon
+  try {
+    const result = await getDb().query<LocalRecipe>(
+      `
+      SELECT
+        id::text AS id,
+        title,
+        description,
+        category,
+        cooking_time_minutes AS cooking_time,
+        servings,
+        image_url,
+        ingredients,
+        instructions
+      FROM recipes
+      WHERE id = $1
+      LIMIT 1
+      `,
+      [id]
     );
 
-    const recipe = result.rows[0];
-    if (!recipe) {
+    const localRecipe = result.rows[0];
+
+    if (localRecipe) {
+      return (
+        <RecipeDetails
+          meal={{
+            idMeal: localRecipe.id,
+            strMeal: localRecipe.title,
+            strMealThumb: localRecipe.image_url ?? '',
+            strCategory: localRecipe.category ?? '',
+            strArea: '',
+            strInstructions:
+              localRecipe.instructions?.join('\n\n') ?? '',
+          }}
+          ingredients={localRecipe.ingredients ?? []}
+          description={localRecipe.description ?? ''}
+          recipeMeta={{
+            cookingTime: localRecipe.cooking_time,
+            servings: localRecipe.servings,
+          }}
+          isLocalRecipe={true}
+        />
+      );
+    }
+  } catch (error) {
+    console.error('Could not load Food Lore recipe:', error);
+  }
+
+  // 2. If not found in Neon, try TheMealDB
+  try {
+    const response = await fetch(
+      `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`,
+      {
+        cache: 'no-store',
+      }
+    );
+
+    if (!response.ok) {
       return <div>Recipe not found.</div>;
     }
 
-    const meal: Meal = {
-      idMeal: id,
-      strMeal: recipe.title,
-      strMealThumb: recipe.image_url ?? '',
-      strCategory: recipe.category,
-      strArea: '',
-      strInstructions: recipe.instructions.join('\n\n'),
-    };
+    const data = await response.json();
+
+    const meal: MealDBRecipe | undefined = data.meals?.[0];
+
+    if (!meal) {
+      return <div>Recipe not found.</div>;
+    }
+
+    const ingredients: string[] = [];
+
+    for (let i = 1; i <= 20; i++) {
+      const ingredient = meal[`strIngredient${i}`];
+      const measure = meal[`strMeasure${i}`];
+
+      if (ingredient?.trim()) {
+        ingredients.push(
+          `${measure?.trim() ?? ''} ${ingredient.trim()}`.trim()
+        );
+      }
+    }
 
     return (
       <RecipeDetails
-        meal={meal}
-        ingredients={recipe.ingredients}
-        description={recipe.description}
-        recipeMeta={{
-          cookingTime: recipe.cooking_time_minutes,
-          servings: recipe.servings,
+        meal={{
+          ...meal,
+          strMealThumb: meal.strMealThumb ?? '',
+          strCategory: meal.strCategory ?? '',
+          strArea: meal.strArea ?? '',
+          strInstructions: meal.strInstructions ?? '',
         }}
+        ingredients={ingredients}
+        isLocalRecipe={false}
       />
     );
-  }
+  } catch (error) {
+    console.error('Could not load MealDB recipe:', error);
 
-  const response = await fetch(
-    `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
-  );
-
-  const data = await response.json();
-
-  const meal: Meal | undefined = data.meals?.[0];
-
-  if (!meal) {
     return <div>Recipe not found.</div>;
   }
-
-  const ingredients: string[] = [];
-
-  for (let i = 1; i <= 20; i++) {
-    const ingredient = meal[`strIngredient${i}`];
-    const measure = meal[`strMeasure${i}`];
-
-    if (ingredient && ingredient.trim()) {
-      ingredients.push(
-        `${measure?.trim() ?? ''} ${ingredient.trim()}`.trim()
-      );
-    }
-  }
-
-  return (
-    <RecipeDetails
-      meal={meal}
-      ingredients={ingredients}
-    />
-  );
 }

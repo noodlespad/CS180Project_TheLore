@@ -18,9 +18,10 @@ type Props = {
   ingredients: string[];
   description?: string;
   recipeMeta?: {
-    cookingTime: number;
-    servings: number;
+    cookingTime: number | null;
+    servings: number | null;
   };
+  isLocalRecipe?: boolean;
 };
 
 export default function RecipeDetails({
@@ -28,22 +29,33 @@ export default function RecipeDetails({
   ingredients,
   description,
   recipeMeta,
+  isLocalRecipe = false,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
   const router = useRouter();
   const [addingToCart, setAddingToCart] = useState(false);
   async function handleAddToCart() {
     setAddingToCart(true);
-    const cartItems = [];
+    const cartItems = isLocalRecipe
+      ? ingredients.map((ingredient) => ({
+          name: ingredient,
+          quantity: '',
+          is_optional: false,
+        }))
+      : [];
+
+  if (!isLocalRecipe) {
     for (let i = 1; i <= 20; ++i) {
       const name = meal[`strIngredient${i}`]?.trim();
-      const quantity = meal[`strMeasure${i}`]?.trim() ?? '';
+      const quantity =
+        meal[`strMeasure${i}`]?.trim() ?? '';
       if (name) {
         cartItems.push({
           name,
           quantity,
           is_optional: false,
         });
+      }
       }
     }
   try {
