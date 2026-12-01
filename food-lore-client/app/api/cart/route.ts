@@ -79,6 +79,53 @@ export async function POST(request: NextRequest) {
     const quantity = String(body.quantity ?? "").trim();
     const isOptional = Boolean(body.is_optional ?? false);
 
+    if(Array.isArray(body.items)) {
+        const cleanedItems = body.items
+            .map ((item: {name?: unknown; quantity?: unknown; is_optional?: unknown}) => ({
+                name: String(item.name ?? "").trim(),
+                quantity: String(item.quantity ?? "").trim(),
+                isOptional: Boolean(item.is_optional ?? false),
+            }))
+            .filter((item: { name: string }) => item.name.length > 0);
+
+            if(cleanedItems.length == 0){
+                return NextResponse.json(
+                { error: "At least one valid item is required." },
+                { status: 400 }
+                );
+            }
+            const values: (string | number | boolean)[] = [];
+            const placeholders: string[] = [];
+
+            cleanedItems.forEach(
+                (item: { name: string; quantity: string; isOptional: boolean }, index: number) => {
+                    const offset = index * 4;
+                    placeholders.push(
+                        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`
+                    );
+                    values.push(userId, item.name, item.quantity, item.isOptional);
+                }
+            );
+            const result = await getDb().query(
+            `
+            INSERT INTO cart_items (
+                user_id,
+                name,
+                quantity,
+                is_optional
+            )
+            VALUES ${placeholders.join(", ")}
+            RETURNING *
+            `,
+            values
+        );
+
+        return NextResponse.json(
+            { items: result.rows },
+            { status: 201 }
+        );
+    }
+
     if (!name) {
       return NextResponse.json(
         { error: "Item name is required." },

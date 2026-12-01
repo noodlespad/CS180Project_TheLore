@@ -23,6 +23,25 @@ export default function Cart() {
     const [editQty, setEditQty] = useState("");
 
     const [user, setUser] = useState<any>(null);
+    const [activeRecipe, setActiveRecipe] = useState<{
+        id: string;
+        title: string;
+        image: string;
+        category: string;
+        area: string;
+        ingredientCount: number;
+    } | null>(null);
+
+    useEffect(() => {
+        const saved = localStorage.getItem("cartRecipe");
+        if (saved) {
+            try {
+                setActiveRecipe(JSON.parse(saved));
+            } catch {
+                setActiveRecipe(null);
+            }
+        }
+    }, []);
 
     //runs when the page loads
     useEffect(() => {
@@ -384,7 +403,50 @@ return(
                     </div>
                 </div>
                 <div className='fl-cart-sidebar'>
-
+                    {activeRecipe && (
+                        <div className='fl-sidebar-card'>
+                            <img
+                                src={activeRecipe.image}
+                                alt={activeRecipe.title}
+                                style={{
+                                    width: '100%',
+                                    height: '180px',
+                                    objectFit: 'cover',
+                                    borderRadius: '10px',
+                                    marginBottom: '14px',
+                                }}
+                            />
+                            <span className='fl-label-buy' style={{ display: 'block', marginBottom: '6px' }}>
+                                ON YOUR MENU
+                            </span>
+                            <h3 style={{ margin: '0 0 6px 0', fontSize: '1.35rem' }}>
+                                {activeRecipe.title}
+                            </h3>
+                            <span className='fl-recipe-meta' style={{ display: 'block', marginBottom: '12px' }}>
+                                {[activeRecipe.category, activeRecipe.area, `${activeRecipe.ingredientCount} ingredients`]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                            </span>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <Link
+                                    href={`/recipes/${activeRecipe.id}`}
+                                    style={{ textDecoration: 'underline', fontWeight: 500 }}
+                                >
+                                    View recipe
+                                </Link>
+                                <button
+                                    type='button'
+                                    className='fl-action-btn'
+                                    onClick={() => {
+                                        localStorage.removeItem('cartRecipe');
+                                        setActiveRecipe(null);
+                                    }}
+                                >
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     <form className='fl-add-item-form' onSubmit={handleAddItem}>
                         <span className='fl-form-title'>Need anything else?</span>
                         <span className='fl-recipe-meta'>
