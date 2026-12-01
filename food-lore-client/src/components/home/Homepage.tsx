@@ -143,19 +143,12 @@ const [user, setUser] = useState<any>(null);
       return b.title.localeCompare(a.title);
     });
   }, [recipes, sortOrder]);
-  useEffect(() => {
-    const savedFavorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
+  
 
-    setFavoriteIds(
-      savedFavorites.map((recipe: any) => recipe.id)
-    );
-  }, []);
 
 async function handleFavorite(recipeId: string) {
   const id = String(recipeId);
-  const alreadySaved = favoriteIds.includes(recipeId);
+  const alreadySaved = favoriteIds.includes(id);
 
   try {
     const response = await fetch('/api/favorites', {
@@ -164,7 +157,7 @@ async function handleFavorite(recipeId: string) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        mealdbId: recipeId,
+        mealdbId: id,
       }),
     });
 
@@ -176,13 +169,14 @@ async function handleFavorite(recipeId: string) {
 
     setFavoriteIds((current) =>
       alreadySaved
-        ? current.filter((id) => id !== recipeId)
-        : [...current, recipeId]
+        ? current.filter((savedId) => savedId !== id)
+        : [...current, id]
     );
   } catch (error) {
     console.error('Could not update favorite:', error);
   }
 }
+
 
   return (
     <div className="foodlore-app">
