@@ -26,12 +26,73 @@ type MealDBRecipe = {
   [key: string]: string | null;
 };
 
+type UserRecipeRow = {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  cooking_time_minutes: number;
+  servings: number;
+  image_url: string | null;
+  ingredients: string[];
+  instructions: string[];
+};
+
 export default async function RecipePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  if (id.startsWith('user-')) {
+    const userRecipeId = id.slice('user-'.length);
+    if (
+      !/^[1-9]\d{0,18}$/.test(userRecipeId) ||
+      (userRecipeId.length === 19 &&
+        userRecipeId > '9223372036854775807')
+    ) {
+      return <div>Recipe not found.</div>;
+    }
+
+    const result = await getDb().query<UserRecipeRow>(
+      `SELECT
+         id::text AS id, title, description, category,
+         cooking_time_minutes, servings, image_url,
+         ingredients, instructions
+       FROM recipes
+       WHERE id = $1
+       LIMIT 1`,
+      [userRecipeId]
+    );
+
+    const recipe = result.rows[0];
+    if (!recipe) {
+      return <div>Recipe not found.</div>;
+    }
+
+    const meal = {
+      idMeal: id,
+      strMeal: recipe.title,
+      strMealThumb: recipe.image_url ?? '',
+      strCategory: recipe.category ?? '',
+      strArea: '',
+      strInstructions: recipe.instructions.join('\n\n'),
+    };
+
+    return (
+      <RecipeDetails
+        meal={meal}
+        ingredients={recipe.ingredients}
+        description={recipe.description}
+        recipeMeta={{
+          cookingTime: recipe.cooking_time_minutes,
+          servings: recipe.servings,
+        }}
+        isLocalRecipe
+      />
+    );
+  }
 
   // 1. First check Food Lore / Neon
   try {

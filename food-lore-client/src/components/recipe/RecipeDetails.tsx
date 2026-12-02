@@ -32,8 +32,59 @@ export default function RecipeDetails({
   isLocalRecipe = false,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState('');
   const router = useRouter();
   const [addingToCart, setAddingToCart] = useState(false);
+  const [comments, setComments] = useState<
+    { id: number; content: string; created_at: string; author_name: string }[]
+  >([]);
+  const [newComment, setNewComment] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
+
+  useEffect(() => {
+    async function loadComments() {
+      try {
+        const res = await fetch(`/api/recipes/${meal.idMeal}/comments`);
+        if (res.ok) {
+          const data = await res.json();
+          setComments(data.comments ?? []);
+        }
+      } catch (err) {
+        console.error('Failed to load comments:', err);
+      }
+    }
+    loadComments();
+  }, [meal.idMeal]);
+
+  async function handlePostComment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newComment.trim()) return;
+
+    setPostingComment(true);
+    try {
+      const res = await fetch(`/api/recipes/${meal.idMeal}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: newComment.trim() }),
+      });
+
+      if (res.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        setComments((prev) => [data.comment, ...prev]);
+        setNewComment('');
+      }
+    } catch (err) {
+      console.error('Failed to post comment:', err);
+    } finally {
+      setPostingComment(false);
+    }
+  }
   async function handleAddToCart() {
     setAddingToCart(true);
     const cartItems = isLocalRecipe
@@ -90,51 +141,70 @@ export default function RecipeDetails({
   }
 
   useEffect(() => {
-    const savedFavorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
+    async function loadFavorite() {
+      try {
+        const response = await fetch('/api/favorites');
+        if (response.status === 401) {
+          setIsFavorite(false);
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('Could not load saved recipe status.');
+        }
 
-    const alreadySaved = savedFavorites.some(
-      (favorite: any) => favorite.id === meal.idMeal
-    );
-
-    setIsFavorite(alreadySaved);
-  }, [meal.idMeal]);
-
-  function handleFavorite() {
-    const savedFavorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
-
-    const alreadySaved = savedFavorites.some(
-      (favorite: any) => favorite.id === meal.idMeal
-    );
-
-    let updatedFavorites;
-
-    if (alreadySaved) {
-      updatedFavorites = savedFavorites.filter(
-        (favorite: any) => favorite.id !== meal.idMeal
-      );
-    } else {
-      updatedFavorites = [
-        ...savedFavorites,
-        {
-          id: meal.idMeal,
-          title: meal.strMeal,
-          image: meal.strMealThumb,
-          tag: meal.strCategory ?? 'Recipe',
-          cuisine: meal.strArea ?? 'Unknown cuisine',
-        },
-      ];
+        const data = await response.json();
+        const favoriteIds: string[] = Array.isArray(data.favorites)
+          ? data.favorites.map(String)
+          : [];
+        setIsFavorite(favoriteIds.includes(meal.idMeal));
+      } catch (error) {
+        console.error('Could not load saved recipe status:', error);
+        setFavoriteError('Could not load saved recipe status.');
+      }
     }
 
-    localStorage.setItem(
-      'favorites',
-      JSON.stringify(updatedFavorites)
-    );
+    loadFavorite();
+  }, [meal.idMeal]);
 
-    setIsFavorite(!alreadySaved);
+  async function handleFavorite() {
+    if (savingFavorite) return;
+
+    const shouldSave = !isFavorite;
+    setSavingFavorite(true);
+    setFavoriteError('');
+
+    try {
+      const response = await fetch('/api/favorites', {
+        method: shouldSave ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mealdbId: meal.idMeal }),
+      });
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Could not update saved recipe.'
+        );
+      }
+
+      setIsFavorite(shouldSave);
+    } catch (error) {
+      console.error('Could not update saved recipe:', error);
+      setFavoriteError(
+        error instanceof Error
+          ? error.message
+          : 'Could not update saved recipe.'
+      );
+    } finally {
+      setSavingFavorite(false);
+    }
   }
 
   return (
@@ -176,12 +246,16 @@ export default function RecipeDetails({
 
               {recipeMeta && (
                 <>
-                  <span className="recipe-tag-pill">
-                    {recipeMeta.cookingTime} min
-                  </span>
-                  <span className="recipe-tag-pill">
-                    {recipeMeta.servings} servings
-                  </span>
+                  {recipeMeta.cookingTime != null && (
+                    <span className="recipe-tag-pill">
+                      {recipeMeta.cookingTime} min
+                    </span>
+                  )}
+                  {recipeMeta.servings != null && (
+                    <span className="recipe-tag-pill">
+                      {recipeMeta.servings} servings
+                    </span>
+                  )}
                 </>
               )}
             </div>
@@ -191,8 +265,13 @@ export default function RecipeDetails({
                 type="button"
                 className="recipe-button primary"
                 onClick={handleFavorite}
+                disabled={savingFavorite}
               >
-                {isFavorite ? '♥ Saved' : '♡ Save recipe'}
+                {savingFavorite
+                  ? 'Saving...'
+                  : isFavorite
+                    ? '♥ Saved'
+                    : '♡ Save recipe'}
               </button>
               <button
                 type="button"
@@ -202,6 +281,11 @@ export default function RecipeDetails({
               >
                 {addingToCart ? 'Adding...' : '+ Add To Cart'}
               </button>
+              {favoriteError && (
+                <p role="alert" className="recipe-error">
+                  {favoriteError}
+                </p>
+              )}
             </div>
           </div>
 
@@ -249,6 +333,83 @@ export default function RecipeDetails({
 
             <div className="instructions-card">
               <p>{meal.strInstructions}</p>
+            </div>
+            <div className="recipe-comments-section" style={{ marginTop: '40px' }}>
+              <div className="steps-header">
+                <h2>Comments ({comments.length})</h2>
+              </div>
+
+              <form
+                onSubmit={handlePostComment}
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  marginBottom: '24px',
+                }}
+              >
+                <textarea
+                  rows={3}
+                  placeholder="Share a tip, swap, or how this turned out..."
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '12px 14px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(0, 0, 0, 0.12)',
+                    backgroundColor: '#fff',
+                    fontFamily: 'inherit',
+                    fontSize: '0.95rem',
+                    resize: 'vertical',
+                  }}
+                />
+                <div>
+                  <button
+                    type="submit"
+                    className="recipe-button primary"
+                    disabled={postingComment}
+                  >
+                    {postingComment ? 'Posting...' : 'Post comment'}
+                  </button>
+                </div>
+              </form>
+
+              {comments.length === 0 ? (
+                <p style={{ opacity: 0.7 }}>
+                  No comments yet. Be the first to share your thoughts!
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  {comments.map((comment) => (
+                    <div
+                      key={comment.id}
+                      style={{
+                        padding: '16px',
+                        borderRadius: '12px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.7)',
+                        border: '1px solid rgba(0, 0, 0, 0.08)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          marginBottom: '6px',
+                          fontSize: '0.85rem',
+                          opacity: 0.75,
+                        }}
+                      >
+                        <strong>{comment.author_name}</strong>
+                        <span>
+                          {new Date(comment.created_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p style={{ margin: 0, lineHeight: 1.5 }}>{comment.content}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </section>
         </div>

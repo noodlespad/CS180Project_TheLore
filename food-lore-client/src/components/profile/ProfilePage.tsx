@@ -11,12 +11,21 @@ type User = {
   email: string;
 };
 
+type FavoriteRecipe = {
+  idMeal: string;
+  strMeal: string;
+  strMealThumb: string;
+  strCategory: string | null;
+  strArea: string | null;
+};
+
 export default function ProfilePage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [savedRecipes, setSavedRecipes] = useState<any[]>([]);
+  const [localSavedRecipes, setLocalSavedRecipes] = useState<FavoriteRecipe[]>([]);
+  const [savedRecipes, setSavedRecipes] = useState<FavoriteRecipe[]>([]);
   const [drafts, setDrafts] = useState<any[]>([]);
   const [myRecipes, setMyRecipes] = useState<any[]>([]);
 
@@ -74,6 +83,7 @@ export default function ProfilePage() {
 
         if (!response.ok) {
           setFavoriteIds([]);
+          setLocalSavedRecipes([]);
           return;
         }
 
@@ -82,9 +92,13 @@ export default function ProfilePage() {
         setFavoriteIds(
           (data.favorites ?? []).map((id: string) => String(id))
         );
+        setLocalSavedRecipes(
+          Array.isArray(data.localRecipes) ? data.localRecipes : []
+        );
       } catch (error) {
         console.error('Could not load favorites:', error);
         setFavoriteIds([]);
+        setLocalSavedRecipes([]);
       }
     }
 
@@ -94,14 +108,15 @@ export default function ProfilePage() {
   // Load saved MealDB recipe information
   useEffect(() => {
     async function loadSavedRecipes() {
-      if (favoriteIds.length === 0) {
-        setSavedRecipes([]);
+      const mealDbIds = favoriteIds.filter((id) => !id.startsWith('user-'));
+      if (mealDbIds.length === 0) {
+        setSavedRecipes(localSavedRecipes);
         return;
       }
 
       try {
         const results = await Promise.all(
-          favoriteIds.map(async (id) => {
+          mealDbIds.map(async (id) => {
             const response = await fetch(
               `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
             );
@@ -115,15 +130,20 @@ export default function ProfilePage() {
           })
         );
 
-        setSavedRecipes(results.filter(Boolean));
+        setSavedRecipes([
+          ...localSavedRecipes,
+          ...results.filter(
+            (recipe): recipe is FavoriteRecipe => recipe !== null
+          ),
+        ]);
       } catch (error) {
         console.error('Could not load saved recipes:', error);
-        setSavedRecipes([]);
+        setSavedRecipes(localSavedRecipes);
       }
     }
 
     loadSavedRecipes();
-  }, [favoriteIds]);
+  }, [favoriteIds, localSavedRecipes]);
 
   // Load drafts
   useEffect(() => {
@@ -224,7 +244,7 @@ export default function ProfilePage() {
           </span>
 
           <div className="profile-links">
-
+            <Link href="/profile/edit">Account settings</Link>
             <button
               type="button"
               onClick={handleLogout}

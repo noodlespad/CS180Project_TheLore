@@ -40,18 +40,47 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const result = await getDb().query<{ mealdb_id: string }>(
-      `
-      SELECT mealdb_id
-      FROM favorites
-      WHERE user_id = $1
-      ORDER BY created_at DESC
-      `,
-      [userId]
-    );
+    const [result, localRecipes] = await Promise.all([
+      getDb().query<{ mealdb_id: string }>(
+        `
+        SELECT mealdb_id
+        FROM favorites
+        WHERE user_id = $1
+        ORDER BY created_at DESC
+        `,
+        [userId]
+      ),
+      getDb().query<{
+        id: string;
+        title: string;
+        image_url: string | null;
+        category: string;
+      }>(
+        `
+        SELECT
+          'user-' || recipes.id::text AS id,
+          recipes.title,
+          recipes.image_url,
+          recipes.category
+        FROM favorites
+        JOIN recipes
+          ON favorites.mealdb_id = 'user-' || recipes.id::text
+        WHERE favorites.user_id = $1
+        ORDER BY favorites.created_at DESC
+        `,
+        [userId]
+      ),
+    ]);
 
     return NextResponse.json({
       favorites: result.rows.map((row) => row.mealdb_id),
+      localRecipes: localRecipes.rows.map((recipe) => ({
+        idMeal: recipe.id,
+        strMeal: recipe.title,
+        strMealThumb: recipe.image_url ?? '',
+        strCategory: recipe.category,
+        strArea: null,
+      })),
     });
   } catch (error) {
     console.error('Could not load favorites:', error);
