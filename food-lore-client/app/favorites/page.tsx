@@ -30,10 +30,14 @@ export default function FavoritesPage() {
         const data = await response.json();
 
         const ids: string[] = data.favorites ?? [];
+        const localRecipes: SavedRecipe[] = Array.isArray(data.localRecipes)
+          ? data.localRecipes
+          : [];
+        const mealDbIds = ids.filter((id) => !id.startsWith('user-'));
 
         // 2. Get recipe details from MealDB
         const results = await Promise.all(
-          ids.map(async (id) => {
+          mealDbIds.map(async (id) => {
             const mealResponse = await fetch(
               `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
             );
@@ -49,9 +53,12 @@ export default function FavoritesPage() {
         );
 
         setFavorites(
-          results.filter(
-            (recipe): recipe is SavedRecipe => recipe !== null
-          )
+          [
+            ...localRecipes,
+            ...results.filter(
+              (recipe): recipe is SavedRecipe => recipe !== null
+            ),
+          ]
         );
       } catch (error) {
         console.error('Could not load favorites page:', error);

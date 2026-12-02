@@ -18,9 +18,6 @@ type Props = {
   ingredients: string[];
   description?: string;
   recipeMeta?: {
-    cookingTime: number;
-    servings: number;
-  };
     cookingTime: number | null;
     servings: number | null;
   };
@@ -35,6 +32,8 @@ export default function RecipeDetails({
   isLocalRecipe = false,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState('');
   const router = useRouter();
   const [addingToCart, setAddingToCart] = useState(false);
   const [comments, setComments] = useState<
@@ -142,51 +141,70 @@ export default function RecipeDetails({
   }
 
   useEffect(() => {
-    const savedFavorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
+    async function loadFavorite() {
+      try {
+        const response = await fetch('/api/favorites');
+        if (response.status === 401) {
+          setIsFavorite(false);
+          return;
+        }
+        if (!response.ok) {
+          throw new Error('Could not load saved recipe status.');
+        }
 
-    const alreadySaved = savedFavorites.some(
-      (favorite: any) => favorite.id === meal.idMeal
-    );
-
-    setIsFavorite(alreadySaved);
-  }, [meal.idMeal]);
-
-  function handleFavorite() {
-    const savedFavorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
-
-    const alreadySaved = savedFavorites.some(
-      (favorite: any) => favorite.id === meal.idMeal
-    );
-
-    let updatedFavorites;
-
-    if (alreadySaved) {
-      updatedFavorites = savedFavorites.filter(
-        (favorite: any) => favorite.id !== meal.idMeal
-      );
-    } else {
-      updatedFavorites = [
-        ...savedFavorites,
-        {
-          id: meal.idMeal,
-          title: meal.strMeal,
-          image: meal.strMealThumb,
-          tag: meal.strCategory ?? 'Recipe',
-          cuisine: meal.strArea ?? 'Unknown cuisine',
-        },
-      ];
+        const data = await response.json();
+        const favoriteIds: string[] = Array.isArray(data.favorites)
+          ? data.favorites.map(String)
+          : [];
+        setIsFavorite(favoriteIds.includes(meal.idMeal));
+      } catch (error) {
+        console.error('Could not load saved recipe status:', error);
+        setFavoriteError('Could not load saved recipe status.');
+      }
     }
 
-    localStorage.setItem(
-      'favorites',
-      JSON.stringify(updatedFavorites)
-    );
+    loadFavorite();
+  }, [meal.idMeal]);
 
-    setIsFavorite(!alreadySaved);
+  async function handleFavorite() {
+    if (savingFavorite) return;
+
+    const shouldSave = !isFavorite;
+    setSavingFavorite(true);
+    setFavoriteError('');
+
+    try {
+      const response = await fetch('/api/favorites', {
+        method: shouldSave ? 'POST' : 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mealdbId: meal.idMeal }),
+      });
+
+      if (response.status === 401) {
+        router.push('/login');
+        return;
+      }
+
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        throw new Error(
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Could not update saved recipe.'
+        );
+      }
+
+      setIsFavorite(shouldSave);
+    } catch (error) {
+      console.error('Could not update saved recipe:', error);
+      setFavoriteError(
+        error instanceof Error
+          ? error.message
+          : 'Could not update saved recipe.'
+      );
+    } finally {
+      setSavingFavorite(false);
+    }
   }
 
   return (
@@ -228,12 +246,16 @@ export default function RecipeDetails({
 
               {recipeMeta && (
                 <>
-                  <span className="recipe-tag-pill">
-                    {recipeMeta.cookingTime} min
-                  </span>
-                  <span className="recipe-tag-pill">
-                    {recipeMeta.servings} servings
-                  </span>
+                  {recipeMeta.cookingTime != null && (
+                    <span className="recipe-tag-pill">
+                      {recipeMeta.cookingTime} min
+                    </span>
+                  )}
+                  {recipeMeta.servings != null && (
+                    <span className="recipe-tag-pill">
+                      {recipeMeta.servings} servings
+                    </span>
+                  )}
                 </>
               )}
             </div>
@@ -243,8 +265,13 @@ export default function RecipeDetails({
                 type="button"
                 className="recipe-button primary"
                 onClick={handleFavorite}
+                disabled={savingFavorite}
               >
-                {isFavorite ? '♥ Saved' : '♡ Save recipe'}
+                {savingFavorite
+                  ? 'Saving...'
+                  : isFavorite
+                    ? '♥ Saved'
+                    : '♡ Save recipe'}
               </button>
               <button
                 type="button"
@@ -254,6 +281,11 @@ export default function RecipeDetails({
               >
                 {addingToCart ? 'Adding...' : '+ Add To Cart'}
               </button>
+              {favoriteError && (
+                <p role="alert" className="recipe-error">
+                  {favoriteError}
+                </p>
+              )}
             </div>
           </div>
 

@@ -71,11 +71,11 @@ export default async function RecipePage({
       return <div>Recipe not found.</div>;
     }
 
-    const meal: Meal = {
+    const meal = {
       idMeal: id,
       strMeal: recipe.title,
       strMealThumb: recipe.image_url ?? '',
-      strCategory: recipe.category,
+      strCategory: recipe.category ?? '',
       strArea: '',
       strInstructions: recipe.instructions.join('\n\n'),
     };
@@ -89,13 +89,11 @@ export default async function RecipePage({
           cookingTime: recipe.cooking_time_minutes,
           servings: recipe.servings,
         }}
+        isLocalRecipe
       />
     );
   }
 
-  const response = await fetch(
-    `https://www.themealdb.com/api/json/v1/1/lookup.php?i=${id}`
-  );
   // 1. First check Food Lore / Neon
   try {
     const result = await getDb().query<LocalRecipe>(
