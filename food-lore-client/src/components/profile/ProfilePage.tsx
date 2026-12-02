@@ -244,7 +244,6 @@ export default function ProfilePage() {
           </span>
 
           <div className="profile-links">
-            <Link href="/profile/edit">Account settings</Link>
             <button
               type="button"
               onClick={handleLogout}

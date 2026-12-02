@@ -47,6 +47,8 @@ export default function NewRecipeClient() {
   const searchParams = useSearchParams();
   const draftParam = searchParams.get('draft');
 
+  const editParam = searchParams.get('edit');
+
   const [savingDraft, setSavingDraft] = useState(false);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [draftMessage, setDraftMessage] = useState('');
@@ -75,6 +77,68 @@ export default function NewRecipeClient() {
       fileReaderRef.current?.abort();
     };
   }, []); */
+
+  useEffect(() => {
+  async function loadRecipeForEditing() {
+    if (!editParam) return;
+
+    try {
+      const response = await fetch(`/api/recipes/${editParam}`);
+
+      if (!response.ok) {
+        throw new Error('Could not load recipe.');
+      }
+
+      const data = await response.json();
+      const recipe = data.recipe;
+
+      setTitle(recipe.title ?? '');
+      setDescription(recipe.description ?? '');
+      setCategory(recipe.category ?? '');
+
+      setCookingTime(
+        recipe.cooking_time_minutes != null
+          ? String(recipe.cooking_time_minutes)
+          : ''
+      );
+
+      setServings(
+        recipe.servings != null
+          ? String(recipe.servings)
+          : '2'
+      );
+
+      setImageUrl(recipe.image_url ?? '');
+
+      setIngredients(
+        recipe.ingredients?.length
+          ? recipe.ingredients.map(
+              (value: string, index: number) => ({
+                id: index,
+                value,
+              })
+            )
+          : [{ id: 0, value: '' }]
+      );
+
+      setSteps(
+        recipe.instructions?.length
+          ? recipe.instructions.map(
+              (value: string, index: number) => ({
+                id: index + 100,
+                value,
+              })
+            )
+          : [{ id: 1, value: '' }]
+      );
+    } catch (error) {
+      console.error('Could not load recipe:', error);
+      setError('Could not load recipe.');
+    }
+  }
+
+  loadRecipeForEditing();
+}, [editParam]);
 
   useEffect(() => {
     async function loadUser() {
@@ -234,14 +298,17 @@ export default function NewRecipeClient() {
           .filter(Boolean),
       };
 
-      const response = await fetch('/api/recipes', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(recipeData),
-      });
+      const response = await fetch(
+        editParam ? `/api/recipes/${editParam}` : '/api/recipes',
+        {
+          method: editParam ? 'PATCH' : 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          credentials: 'same-origin',
+          body: JSON.stringify(recipeData),
+        }
+      );
 
       let payload: unknown;
       try {

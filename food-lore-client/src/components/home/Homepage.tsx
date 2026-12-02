@@ -9,6 +9,7 @@ type Recipe = {
   image: string | null;
   tag: string;
   cuisine: string;
+  author_name?: string | null;
 };
 
 const filterPills = ['All recipes', 'Breakfast', 'Seafood', 'Chicken', 'Dessert', 'Vegetarian'];
@@ -49,6 +50,7 @@ const searchRequestRef = useRef(0);
             image: recipe.image ?? null,
             tag: recipe.category ?? 'Recipe',
             cuisine: recipe.cuisine ?? 'Unknown cuisine',
+            author_name: recipe.author_name ?? null,
           }))
         : [];
 
@@ -436,22 +438,45 @@ async function handleFavorite(recipeId: string) {
 
                       <div className="recipe-footer">
                         <span>
-                          {recipe.cuisine !== 'Unknown cuisine'
-                            ? recipe.cuisine
-                            : 'Food Lore recipe'}
+                          {recipe.author_name || 'TheMealDB'}
                         </span>
 
-                        <button
-                          type="button"
-                          className="favorite-btn"
-                          onClick={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            handleFavorite(recipe.id);
-                          }}
-                        >
-                          {favoriteIds.includes(String(recipe.id)) ? '♥' : '♡'}
-                        </button>
+                        <div className="recipe-actions">
+                          <button
+                            type="button"
+                            className="comment-btn"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              window.location.href = `/recipes/${recipe.id}#comments`;
+                            }}
+                            aria-label="View comments"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="21"
+                              height="21"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                            >
+                              <path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
+                            </svg>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="favorite-btn"
+                            onClick={(event) => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              handleFavorite(recipe.id);
+                            }}
+                            aria-label="Save recipe"
+                          >
+                            {favoriteIds.includes(String(recipe.id)) ? '♥' : '♡'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>

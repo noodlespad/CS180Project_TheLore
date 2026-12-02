@@ -22,6 +22,8 @@ type Props = {
     servings: number | null;
   };
   isLocalRecipe?: boolean;
+  authorName?: string;
+  recipeOwnerId?: string;
 };
 
 export default function RecipeDetails({
@@ -30,6 +32,8 @@ export default function RecipeDetails({
   description,
   recipeMeta,
   isLocalRecipe = false,
+  authorName,
+  recipeOwnerId,
 }: Props) {
   const [isFavorite, setIsFavorite] = useState(false);
   const [savingFavorite, setSavingFavorite] = useState(false);
@@ -41,7 +45,26 @@ export default function RecipeDetails({
   >([]);
   const [newComment, setNewComment] = useState('');
   const [postingComment, setPostingComment] = useState(false);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  useEffect(() => {
+  async function loadCurrentUser() {
+    try {
+      const response = await fetch('/api/auth/me');
 
+      if (!response.ok) {
+        setCurrentUser(null);
+        return;
+      }
+
+      const data = await response.json();
+      setCurrentUser(data.user);
+    } catch {
+      setCurrentUser(null);
+    }
+  }
+
+  loadCurrentUser();
+  }, []);
   useEffect(() => {
     async function loadComments() {
       try {
@@ -231,6 +254,24 @@ export default function RecipeDetails({
                   : 'A Food Lore recipe')}
             </p>
 
+            {isLocalRecipe && authorName && (
+              <div className="recipe-author-row">
+                <span className="recipe-avatar">
+                  {authorName
+                    .split(' ')
+                    .map((part) => part[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </span>
+
+                <div className="recipe-author-meta">
+                  <strong>{authorName}</strong>
+                  <span>Food Lore cook</span>
+                </div>
+              </div>
+            )}
+
             <div className="recipe-tag-row">
               {meal.strCategory && (
                 <span className="recipe-tag-pill">
@@ -281,6 +322,18 @@ export default function RecipeDetails({
               >
                 {addingToCart ? 'Adding...' : '+ Add To Cart'}
               </button>
+              {isLocalRecipe &&
+              currentUser?.id === recipeOwnerId && (
+                <button
+                  type="button"
+                  className="recipe-button primary"
+                  onClick={() =>
+                    router.push(`/recipes/new?edit=${meal.idMeal.replace('user-', '')}`)
+                  }
+                >
+                  Edit recipe
+                </button>
+              )}
               {favoriteError && (
                 <p role="alert" className="recipe-error">
                   {favoriteError}
@@ -334,7 +387,7 @@ export default function RecipeDetails({
             <div className="instructions-card">
               <p>{meal.strInstructions}</p>
             </div>
-            <div className="recipe-comments-section" style={{ marginTop: '40px' }}>
+            <div id="comments" className="recipe-comments-section" style={{ marginTop: '40px' }}>
               <div className="steps-header">
                 <h2>Comments ({comments.length})</h2>
               </div>

@@ -1277,6 +1277,24 @@ img { display: block; max-width: 100%; }
   opacity: 0.5;
 }
 
+.recipe-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.comment-btn,
+.favorite-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 @media (max-width: 900px) {
   .foodlore-app { width: min(100% - 20px, 1200px); }
   .recipe-hero { grid-template-columns: 1fr; }

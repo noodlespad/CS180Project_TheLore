@@ -14,6 +14,8 @@ type LocalRecipe = {
   image_url: string | null;
   ingredients: string[];
   instructions: string[];
+  author_name: string;
+  user_id: string;
 };
 
 type MealDBRecipe = {
@@ -36,6 +38,8 @@ type UserRecipeRow = {
   image_url: string | null;
   ingredients: string[];
   instructions: string[];
+  author_name: string;
+  user_id: string;
 };
 
 export default async function RecipePage({
@@ -56,13 +60,25 @@ export default async function RecipePage({
     }
 
     const result = await getDb().query<UserRecipeRow>(
-      `SELECT
-         id::text AS id, title, description, category,
-         cooking_time_minutes, servings, image_url,
-         ingredients, instructions
-       FROM recipes
-       WHERE id = $1
-       LIMIT 1`,
+      `
+      SELECT
+        r.id::text AS id,
+        r.title,
+        r.description,
+        r.category,
+        r.cooking_time_minutes,
+        r.servings,
+        r.image_url,
+        r.ingredients,
+        r.instructions,
+        r.user_id::text AS user_id,
+        u.display_name AS author_name
+      FROM recipes r
+      JOIN users u
+        ON r.user_id = u.id
+      WHERE r.id = $1
+      LIMIT 1
+      `,
       [userRecipeId]
     );
 
@@ -89,6 +105,8 @@ export default async function RecipePage({
           cookingTime: recipe.cooking_time_minutes,
           servings: recipe.servings,
         }}
+        authorName={recipe.author_name}
+        recipeOwnerId={recipe.user_id}
         isLocalRecipe
       />
     );
@@ -98,20 +116,24 @@ export default async function RecipePage({
   try {
     const result = await getDb().query<LocalRecipe>(
       `
-      SELECT
-        id::text AS id,
-        title,
-        description,
-        category,
-        cooking_time_minutes AS cooking_time,
-        servings,
-        image_url,
-        ingredients,
-        instructions
-      FROM recipes
-      WHERE id = $1
-      LIMIT 1
-      `,
+        SELECT
+          r.id::text AS id,
+          r.title,
+          r.description,
+          r.category,
+          r.cooking_time_minutes AS cooking_time,
+          r.servings,
+          r.image_url,
+          r.ingredients,
+          r.instructions,
+          r.user_id::text AS user_id,
+          u.display_name AS author_name
+        FROM recipes r
+        JOIN users u
+          ON r.user_id = u.id
+        WHERE r.id = $1
+        LIMIT 1
+        `,
       [id]
     );
 
@@ -135,6 +157,8 @@ export default async function RecipePage({
             cookingTime: localRecipe.cooking_time,
             servings: localRecipe.servings,
           }}
+          authorName={localRecipe.author_name}
+          recipeOwnerId={localRecipe.user_id}
           isLocalRecipe={true}
         />
       );

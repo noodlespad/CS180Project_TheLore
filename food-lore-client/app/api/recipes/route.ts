@@ -176,3 +176,39 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export async function GET() {
+  try {
+    const result = await getDb().query(
+      `
+      SELECT
+        r.id::text AS id,
+        r.title,
+        r.description,
+        r.category,
+        r.cooking_time_minutes,
+        r.servings,
+        r.image_url,
+        r.ingredients,
+        r.instructions,
+        r.created_at,
+        u.display_name AS author_name
+      FROM recipes r
+      JOIN users u
+        ON r.user_id = u.id
+      ORDER BY r.created_at DESC
+      `
+    );
+
+    return NextResponse.json({
+      recipes: result.rows,
+    });
+  } catch (error) {
+    console.error('Could not load Food Lore recipes:', error);
+
+    return NextResponse.json(
+      { error: 'Unable to load recipes.' },
+      { status: 500 }
+    );
+  }
+}
