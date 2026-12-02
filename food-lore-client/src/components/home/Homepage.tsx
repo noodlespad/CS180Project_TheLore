@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 
 type Recipe = {
@@ -17,11 +17,62 @@ const kitchenIngredients = ['Eggs', 'Rice', 'Pasta', 'Spinach', 'Beans', 'Cheese
 export default function HomePage() {
 const [query, setQuery] = useState('');
 const [recipes, setRecipes] = useState<Recipe[]>([]);
+const [isLoadingRecipes, setIsLoadingRecipes] = useState(true);
+const [searchError, setSearchError] = useState('');
 const [activeFilter, setActiveFilter] = useState<string | null>('All recipes');
 const [selectedIngredient, setSelectedIngredient] = useState<string | null>(null);
 const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
 const [sortOrder, setSortOrder] = useState<'az' | 'za'>('az');
 const [user, setUser] = useState<any>(null);
+const searchRequestRef = useRef(0);
+
+  const loadRecipes = useCallback(async (url: string) => {
+    const requestId = ++searchRequestRef.current;
+    setIsLoadingRecipes(true);
+    setSearchError('');
+
+    try {
+      const response = await fetch(url);
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof data.error === 'string'
+            ? data.error
+            : 'Could not load recipes.'
+        );
+      }
+
+      const results: Recipe[] = Array.isArray(data.recipes)
+        ? data.recipes.map((recipe: any) => ({
+            id: String(recipe.id),
+            title: recipe.title,
+            image: recipe.image ?? null,
+            tag: recipe.category ?? 'Recipe',
+            cuisine: recipe.cuisine ?? 'Unknown cuisine',
+          }))
+        : [];
+
+      if (requestId === searchRequestRef.current) {
+        setRecipes(results);
+      }
+    } catch (error) {
+      console.error('Could not load recipes:', error);
+      if (requestId === searchRequestRef.current) {
+        setRecipes([]);
+        setSearchError(
+          error instanceof Error ? error.message : 'Could not load recipes.'
+        );
+      }
+    } finally {
+      if (requestId === searchRequestRef.current) {
+        setIsLoadingRecipes(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRecipes('/api/recipes/search?all=true');
+  }, [loadRecipes]);
 
   useEffect(() => {
   async function loadFavorites() {
@@ -72,61 +123,56 @@ const [user, setUser] = useState<any>(null);
   setSelectedIngredient(null);
 
   if (category === 'All recipes') {
+    await loadRecipes('/api/recipes/search?all=true');
     return;
   }
 
-  const response = await fetch(
+  await loadRecipes(
     `/api/recipes/search?category=${encodeURIComponent(category)}`
-  );
-
-  const data = await response.json();
-
-  setRecipes(
-    data.recipes.map((recipe: any) => ({
-      id: recipe.id,
-      title: recipe.title,
-      image: recipe.image ?? null,
-      tag: recipe.category ?? category,
-      cuisine: recipe.cuisine ?? 'Unknown cuisine',
-    }))
   );
 }
 
   async function handleSearch(searchValue = query) {
-  if (!searchValue.trim()) return;
+  const normalizedSearch = searchValue.trim();
+  if (!normalizedSearch) {
+    setActiveFilter('All recipes');
+    setSelectedIngredient(null);
+    await loadRecipes('/api/recipes/search?all=true');
+    return;
+  }
 
-  const response = await fetch(
-    `/api/recipes/search?q=${encodeURIComponent(searchValue)}`
+  const ingredients = Array.from(
+    new Set(
+      normalizedSearch
+        .split(',')
+        .map((ingredient) => ingredient.trim())
+        .filter(Boolean)
+        .map((ingredient) => ingredient.toLowerCase())
+    )
   );
 
-  const data = await response.json();
+  if (normalizedSearch.includes(',') && ingredients.length < 2) {
+    searchRequestRef.current += 1;
+    setRecipes([]);
+    setSearchError('Enter at least two ingredients separated by commas.');
+    setIsLoadingRecipes(false);
+    return;
+  }
 
-  setRecipes(
-    data.recipes.map((recipe: any) => ({
-      id: recipe.id,
-      title: recipe.title,
-      image: recipe.image ?? null,
-      tag: recipe.category ?? 'Recipe',
-      cuisine: recipe.cuisine ?? 'Unknown cuisine',
-    }))
-  );
+  setActiveFilter(null);
+  setSelectedIngredient(null);
+
+  const url =
+    ingredients.length > 1
+      ? `/api/recipes/search?ingredients=${encodeURIComponent(ingredients.join(','))}`
+      : `/api/recipes/search?q=${encodeURIComponent(normalizedSearch)}`;
+  await loadRecipes(url);
 }
 
   async function handleIngredientSearch(ingredient: string) {
-  const response = await fetch(
+  setActiveFilter(null);
+  await loadRecipes(
     `/api/recipes/search?ingredient=${encodeURIComponent(ingredient)}`
-  );
-
-  const data = await response.json();
-
-  setRecipes(
-    data.recipes.map((recipe: any) => ({
-      id: recipe.id,
-      title: recipe.title,
-      image: recipe.image ?? null,
-      tag: recipe.category ?? 'Recipe',
-      cuisine: recipe.cuisine ?? 'Unknown cuisine',
-    }))
   );
 }
 
@@ -238,7 +284,7 @@ async function handleFavorite(recipeId: string) {
               </span>
               <input
                 type="text"
-                placeholder="Search a recipe or ingredient..."
+                placeholder="Search a recipe or ingredients..."
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -252,6 +298,9 @@ async function handleFavorite(recipeId: string) {
                 Find recipes
               </button>
             </div>
+            <p className="search-hint">
+              For multiple ingredients, separate each one with a comma.
+            </p>
           </div>
 
           <div className="hero-visual">
@@ -339,8 +388,21 @@ async function handleFavorite(recipeId: string) {
               ))}
             </div>
 
-            <div className="recipe-grid">
-              {visibleRecipes.map((recipe) => (
+            {isLoadingRecipes ? (
+              <div className="recipe-results-message" role="status">
+                Finding recipes...
+              </div>
+            ) : searchError ? (
+              <div className="recipe-results-message" role="alert">
+                {searchError}
+              </div>
+            ) : visibleRecipes.length === 0 ? (
+              <div className="recipe-results-message" role="status">
+                No recipes found. Try another recipe name or ingredient.
+              </div>
+            ) : (
+              <div className="recipe-grid">
+                {visibleRecipes.map((recipe) => (
                 <Link
                   key={recipe.id}
                   href={`/recipes/${recipe.id}`}
@@ -394,13 +456,16 @@ async function handleFavorite(recipeId: string) {
                     </div>
                   </article>
                 </Link>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
-            <div className="empty-signpost">
-              Something good starts with what you&apos;ve got.
-              <span>Try an ingredient or explore a different category →</span>
-            </div>
+            {!isLoadingRecipes && visibleRecipes.length === 0 && (
+              <div className="empty-signpost">
+                Something good starts with what you&apos;ve got.
+                <span>Try an ingredient or explore a different category →</span>
+              </div>
+            )}
           </div>
         </section>
       </main>

@@ -211,6 +211,12 @@ img { display: block; max-width: 100%; }
   font-weight: 700;
 }
 
+.search-hint {
+  margin: -4px 0 0 4px;
+  color: rgba(31, 47, 46, 0.62);
+  font-size: 0.78rem;
+}
+
 .hero-visual {
   position: relative;
   display: flex;
@@ -440,6 +446,15 @@ img { display: block; max-width: 100%; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px 18px;
+}
+
+.recipe-results-message {
+  display: grid;
+  min-height: 160px;
+  place-items: center;
+  padding: 24px;
+  color: rgba(31, 47, 46, 0.72);
+  text-align: center;
 }
 
 .recipe-card {
