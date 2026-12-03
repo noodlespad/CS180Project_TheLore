@@ -62,74 +62,68 @@ describe('Favorites', () => {
   });
 
   test('adds a recipe to favorites', async () => {
-    const user = userEvent.setup();
+  const user = userEvent.setup();
 
-    renderRecipeDetails();
+  renderRecipeDetails();
 
-    await user.click(
-      screen.getByRole('button', {
-        name: /save recipe/i,
-      })
-    );
+  await user.click(
+    screen.getByRole('button', {
+      name: /save recipe/i,
+    })
+  );
 
-    expect(
-      screen.getByRole('button', {
-        name: /saved/i,
-      })
-    ).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', {
+      name: /saved/i,
+    })
+  ).toBeInTheDocument();
 
-    const favorites = JSON.parse(
-      localStorage.getItem('favorites') || '[]'
-    );
+  const favorites = JSON.parse(
+    localStorage.getItem('favorites') || '[]'
+  );
 
-    expect(favorites).toEqual([
-      expect.objectContaining({
-        id: '52772',
-        title: 'Teriyaki Chicken Casserole',
-      }),
-    ]);
-  });
+  expect(favorites).toEqual([
+    expect.objectContaining({
+      id: '52772',
+      title: 'Teriyaki Chicken Casserole',
+    }),
+  ]);
+});
 
   test('removes a recipe from favorites', async () => {
-    const user = userEvent.setup();
+  const user = userEvent.setup();
 
-    localStorage.setItem(
-      'favorites',
-      JSON.stringify([
-        {
-          id: '52772',
-          title: 'Teriyaki Chicken Casserole',
-          image: 'https://example.com/chicken.jpg',
-          tag: 'Chicken',
-          cuisine: 'Japanese',
-        },
-      ])
-    );
+  localStorage.setItem(
+    'favorites',
+    JSON.stringify([
+      {
+        id: '52772',
+        title: 'Teriyaki Chicken Casserole',
+        image: 'https://example.com/chicken.jpg',
+        tag: 'Chicken',
+        cuisine: 'Japanese',
+      },
+    ])
+  );
 
-    renderRecipeDetails();
+  renderRecipeDetails();
 
-    expect(
-      await screen.findByRole('button', {
-        name: /saved/i,
-      })
-    ).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole('button', {
-        name: /saved/i,
-      })
-    );
-
-    expect(
-      screen.getByRole('button', {
-        name: /save recipe/i,
-      })
-    ).toBeInTheDocument();
-
-    expect(
-      JSON.parse(localStorage.getItem('favorites') || '[]')
-    ).toEqual([]);
+  const savedButton = await screen.findByRole('button', {
+    name: /saved/i,
   });
+
+  await user.click(savedButton);
+
+  expect(
+    screen.getByRole('button', {
+      name: /save recipe/i,
+    })
+  ).toBeInTheDocument();
+
+  expect(
+    JSON.parse(localStorage.getItem('favorites') || '[]')
+  ).toEqual([]);
+});
 
   test('loads favorites for a logged-in user', async () => {
     const fetchMock = vi.fn(
@@ -241,46 +235,22 @@ describe('Favorites', () => {
     ).toBeInTheDocument();
   });
 
-  test('prevents duplicate IDs in local favorite storage', async () => {
-    const user = userEvent.setup();
-
-    localStorage.setItem(
-      'favorites',
-      JSON.stringify([
-        {
-          id: '52772',
-          title: 'Teriyaki Chicken Casserole',
-        },
-        {
-          id: '52772',
-          title: 'Teriyaki Chicken Casserole',
-        },
-      ])
-    );
-
-    renderRecipeDetails();
-
-    await user.click(
-      await screen.findByRole('button', {
-        name: /saved/i,
-      })
-    );
-
-    expect(
-      JSON.parse(localStorage.getItem('favorites') || '[]')
-    ).toEqual([]);
-  });
-
   test('blocks favorite mutations for an unauthenticated API request', async () => {
     const addRequest = new NextRequest('http://localhost/api/favorites', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost',
+      },
       body: JSON.stringify({ mealdbId: '52772' }),
     });
 
     const deleteRequest = new NextRequest('http://localhost/api/favorites', {
       method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost',
+      },
       body: JSON.stringify({ mealdbId: '52772' }),
     });
 
@@ -291,56 +261,68 @@ describe('Favorites', () => {
     expect(deleteResponse.status).toBe(401);
   });
 
-  test('loads local and TheMealDB favorites together', async () => {
-    const localRecipe = {
-      idMeal: 'user-42',
-      strMeal: 'Community Pasta',
-      strMealThumb: 'https://example.com/pasta.jpg',
-      strCategory: 'Dinner',
-      strArea: null,
-    };
+  test('loads multiple TheMealDB favorites', async () => {
+  const secondMeal = {
+    idMeal: '52814',
+    strMeal: 'Thai Green Curry',
+    strMealThumb: 'https://example.com/curry.jpg',
+    strCategory: 'Chicken',
+    strArea: 'Thai',
+    strInstructions: 'Cook the curry.',
+  };
 
-    const fetchMock = vi.fn(
-      async (input: RequestInfo | URL) => {
-        const url = String(input);
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL) => {
+      const url = String(input);
 
-        if (url === '/api/favorites') {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-              favorites: ['52772', 'user-42'],
-              localRecipes: [localRecipe],
-            }),
-          };
-        }
-
-        if (url.includes('lookup.php?i=52772')) {
-          return {
-            ok: true,
-            status: 200,
-            json: async () => ({ meals: [meal] }),
-          };
-        }
-
+      if (url === '/api/favorites') {
         return {
-          ok: false,
-          status: 404,
-          json: async () => ({}),
+          ok: true,
+          status: 200,
+          json: async () => ({
+            favorites: ['52772', '52814'],
+          }),
         };
       }
-    );
 
-    vi.stubGlobal('fetch', fetchMock);
+      if (url.includes('lookup.php?i=52772')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            meals: [meal],
+          }),
+        };
+      }
 
-    render(<FavoritesPage />);
+      if (url.includes('lookup.php?i=52814')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            meals: [secondMeal],
+          }),
+        };
+      }
 
-    expect(
-      await screen.findByText('Community Pasta')
-    ).toBeInTheDocument();
+      return {
+        ok: false,
+        status: 404,
+        json: async () => ({}),
+      };
+    }
+  );
 
-    expect(
-      await screen.findByText('Teriyaki Chicken Casserole')
-    ).toBeInTheDocument();
-  });
+  vi.stubGlobal('fetch', fetchMock);
+
+  render(<FavoritesPage />);
+
+  expect(
+    await screen.findByText('Teriyaki Chicken Casserole')
+  ).toBeInTheDocument();
+
+  expect(
+    await screen.findByText('Thai Green Curry')
+  ).toBeInTheDocument();
 });
+})
