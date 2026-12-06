@@ -4,20 +4,34 @@ Food Lore is a recipe discovery and sharing web application developed for CS180 
 Users can create an account, log in, search for recipes, save favorite recipes, create recipe drafts, publish and edit recipes, manage their profile, and add recipe ingredients to a shopping cart. Food Lore combines recipes from TheMealDB API with user-created content stored in a PostgreSQL database.
 
 Features:
+
 -User registration and login
+
 -User profiles
+
 -Recipe search and discovery
+
 -Integration with TheMealDB API
+
 -Save and manage favorite recipes
+
 -Create and publish recipes
+
 -Save recipe drafts
+
 -Edit user-created recipes
+
 -Recipe detail pages
+
 -Shopping cart / ingredient management
+
 -Persistent user data using PostgreSQL
+
 -Automated testing with Vitest and React Testing Library
 
+
 Tech Stack:
+
 Frontend: Next.js, React, TypeScript
 
 Backend: Next.js API Routes
