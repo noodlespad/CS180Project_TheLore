@@ -1,4 +1,4 @@
-# CS180Project_FoodLore
+# CS180Project_TheLore
 Food Lore is a recipe discovery and sharing web application developed for CS180 Software Engineering at the University of California, Riverside. The application is designed to help users find recipes, save favorites, create and manage their own recipes, and organize ingredients for meals.
 
 Users can create an account, log in, search for recipes, save favorite recipes, create recipe drafts, publish and edit recipes, manage their profile, and add recipe ingredients to a shopping cart. Food Lore combines recipes from TheMealDB API with user-created content stored in a PostgreSQL database.
