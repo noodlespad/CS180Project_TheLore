@@ -65,18 +65,6 @@ export default function NewRecipeClient() {
   const [error, setError] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [publishedId, setPublishedId] = useState<string | null>(null);
-  /*const previewImageUrl =
-    imageSource === 'device' ? imageFilePreviewUrl : imageUrl.trim(); 
-  const canPreviewImage =
-    (imageSource === 'device'
-      ? Boolean(imageFilePreviewUrl)
-      : isHttpUrl(previewImageUrl)) && !imageLoadFailed;
-
-  useEffect(() => {
-    return () => {
-      fileReaderRef.current?.abort();
-    };
-  }, []); */
 
   useEffect(() => {
   async function loadRecipeForEditing() {
@@ -269,16 +257,6 @@ export default function NewRecipeClient() {
     if (publishing || publishedId || !formRef.current?.reportValidity()) return;
 
     setError('');
-
-    /*if (
-      imageSource === 'device' &&
-      (imageFilePreviewUrl || imageError || fileReaderRef.current)
-    ) {
-      setError(
-        'Images selected from your device are preview-only. Choose an image URL to publish with a photo.'
-      );
-      return;
-    }*/
 
     setPublishing(true);
 
